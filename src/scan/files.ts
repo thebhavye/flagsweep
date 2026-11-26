@@ -36,6 +36,14 @@ export function listSourceFiles(root: string, options: ListOptions = {}): string
 
 function gitFiles(root: string): string[] | undefined {
   try {
+    // A folder the enclosing repository ignores (a scratch copy, a build
+    // output someone points us at) would list nothing: walk it instead.
+    execFileSync('git', ['check-ignore', '-q', '.'], { cwd: root, stdio: 'ignore' });
+    return undefined; // exit 0: the folder is ignored
+  } catch {
+    // Exit 1: not ignored (or not a repository); carry on with git below.
+  }
+  try {
     const out = execFileSync(
       'git',
       ['ls-files', '--cached', '--others', '--exclude-standard', '-z'],

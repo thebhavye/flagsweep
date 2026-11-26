@@ -133,3 +133,25 @@ describe('Python scanner', () => {
     expect(errors).toEqual(['app/broken.py']);
   });
 });
+
+describe('which files are scanned', () => {
+  it('scans a folder its git repository ignores, instead of finding nothing', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const path = await import('node:path');
+    const repo = mkdtempSync(path.join(tmpdir(), 'flagsweep-ignored-'));
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: repo });
+      writeFileSync(path.join(repo, '.gitignore'), 'workspace/\n');
+      mkdirSync(path.join(repo, 'workspace'));
+      writeFileSync(path.join(repo, 'workspace', 'app.ts'), "import flagsmith from 'flagsmith';\nflagsmith.hasFeature('new_checkout');\n");
+      writeFileSync(path.join(repo, 'tracked.ts'), "import flagsmith from 'flagsmith';\nflagsmith.hasFeature('search_v2');\n");
+      expect(scan(path.join(repo, 'workspace')).references.map((r) => r.flag)).toEqual(['new_checkout']);
+      // From the repository root, the ignored folder stays out.
+      expect(scan(repo).references.map((r) => r.flag)).toEqual(['search_v2']);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
