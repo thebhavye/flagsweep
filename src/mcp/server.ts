@@ -53,7 +53,8 @@ type Plan =
   | { kind: 'value'; id: string; created: number; flag: string; environment: Environment; from: { enabled: boolean; value: FeatureStateValue }; to: { enabled: boolean; value: FeatureStateValue }; stateId: number }
   | { kind: 'clean'; id: string; created: number; flag: string; state: ResolvedState; changes: PlannedChange[] }
   | { kind: 'experiment'; id: string; created: number; flag: string; request: ExperimentRequest; fingerprint: string; summary: string }
-  | { kind: 'rollout'; id: string; created: number; flag: string; environment: string; percent: number; fingerprint: string };
+  | { kind: 'rollout'; id: string; created: number; flag: string; environment: string; percent: number; fingerprint: string }
+  | { kind: 'ship'; id: string; created: number; flag: string; plan: import('../experiment/ship.js').ShipPlan };
 
 interface ValuePreview {
   verdict: Verdict;
@@ -328,6 +329,22 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
     return text(`${summary}\n\nPlan ${id}. Show this to the person; apply_rollout carries it out after they approve.`);
   });
 
+  server.registerTool('plan_ship_winner', {
+    title: "Plan shipping an experiment's winner",
+    description: "Decide a running experiment's winner from Flagsmith's results (95% chance to win, no sample ratio mismatch) and plan rolling it out to everyone. Refuses when there's no clear winner, or when a read in the code shows the variant without recording an exposure (the results would leave those users out). Returns a plan id for apply_ship_winner. Changes nothing.",
+    inputSchema: { flag: z.string(), environment: z.string() },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async ({ flag, environment }) => {
+    const { planShip, renderShipPlan } = await import('../experiment/ship.js');
+    const plan = await planShip({ flag, environment, threshold: config.threshold }, { client: client(), projectId: project(), scan: scanCode() });
+    if ('error' in plan) return refusal(plan.error);
+    const summary = renderShipPlan(plan);
+    if (plan.problems.length > 0) return refusal(`${summary}\n\nNo plan.`);
+    const id = `ship-${hash(JSON.stringify([flag, plan.environment.id, plan.experiment.id, plan.winner]))}`;
+    store({ kind: 'ship', id, created: Date.now(), flag, plan });
+    return text(`${summary}\n\nPlan ${id}. Show this to the person; apply_ship_winner ships it after they approve.`);
+  });
+
   // ---- changes, with approval -------------------------------------------------
 
   if (!options.readOnly) {
@@ -373,6 +390,27 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
       for (const change of plan.changes) writeFileSync(path.join(change.root, change.rel), change.after);
       plans.delete(plan.id);
       return text(`Updated ${plan.changes.length} file(s): ${plan.changes.map((c) => c.file).join(', ')}. Nothing is committed. Next: review and commit, then run flagsweep scan --push, and once deployed, archive the flag.`);
+    });
+
+    server.registerTool('apply_ship_winner', {
+      title: "Ship an experiment's winner",
+      description: 'Roll out the winner a plan from plan_ship_winner chose, after the person approves: everyone in the experiment and the environment default get it, the experiment is completed, and real evaluations confirm every user gets it.',
+      inputSchema: { plan_id: z.string() },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    }, async ({ plan_id }) => {
+      const stored = take(plan_id);
+      if (!stored || stored.kind !== 'ship') return refusal(`No current ship plan "${plan_id}". Call plan_ship_winner again.`);
+      const { plan } = stored;
+      const decision = await approve(`Ship ${JSON.stringify(plan.value)} (${plan.winner}) of ${plan.flag} to everyone in ${plan.environment.name}, and complete experiment "${plan.experiment.name}"?`);
+      if (decision === 'declined') return refusal('The person declined. Nothing was changed.');
+      if (decision === 'unanswered') return refusal('No one answered the approval prompt. Nothing was changed; the plan is still valid.');
+      const { applyShip } = await import('../experiment/ship.js');
+      const check = await applyShip(plan, client());
+      plans.delete(stored.id);
+      const ok = check.got === check.of;
+      return ok
+        ? text(`Shipped: ${check.got} of ${check.of} sampled users get ${JSON.stringify(plan.value)}, and experiment "${plan.experiment.name}" is completed. Every user gets one value now, so the flag's code branch is dead: plan_clean removes it.${decision === 'unsupported' ? ' (Approved through the client\'s tool permission prompt.)' : ' (Approved by the person.)'}`)
+        : refusal(`Shipped, but only ${check.got} of ${check.of} sampled users get ${JSON.stringify(plan.value)}: ${JSON.stringify(check.values)}. Check the flag's segment overrides in Flagsmith.`);
     });
 
     server.registerTool('apply_rollout', {

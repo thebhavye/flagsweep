@@ -259,6 +259,23 @@ export class FlagsmithClient {
     return this.paginate(`/environments/${encodeURIComponent(environmentKey)}/identities/`, { q: identifier });
   }
 
+  /** Set the environment default's variant weights (what the Flagsmith CLI's `flag update --weight` sends). */
+  async setVariantWeights(environmentKey: string, featureId: number, weights: { id: number; weight: number }[]): Promise<void> {
+    const url = `${this.apiUrl.replace(/\/v1$/, '/__future__')}/environments/${encodeURIComponent(environmentKey)}/features/${featureId}/`;
+    const auth = this.options.auth.kind === 'api-key' ? `Api-Key ${this.options.auth.key}` : `Token ${this.options.auth.token}`;
+    const response = await this.fetchImpl(url, { method: 'PATCH', headers: { Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ environment_default: { variants: weights } }) });
+    if (!response.ok) throw new FlagsmithApiError('PATCH', url, response.status, await response.text());
+  }
+
+  /** Change a running experiment's rollout: who's in it and the variant weights. */
+  setExperimentRollout(environmentKey: string, experimentId: number, rollout: Record<string, unknown>): Promise<Experiment> {
+    return this.request<Experiment>('PATCH', `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/rollout/`, rollout);
+  }
+
+  completeExperiment(environmentKey: string, experimentId: number, decision: { rollout_decision: 'control' | 'variant' | 'disable'; rollout_variant?: number }): Promise<Experiment> {
+    return this.request<Experiment>('POST', `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/complete/`, decision);
+  }
+
   /** One experiment, with `experiment_rollout`, which the list leaves out. */
   getExperiment(environmentKey: string, experimentId: number): Promise<Experiment> {
     return this.request<Experiment>('GET', `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/`);

@@ -45,6 +45,7 @@ is refused.
 | `flagsweep user <id> --env Production` | What one user gets, why (default, segment, override, experiment), and what each read does with it. |
 | `flagsweep rollout <flag> 5 --env Production` | Gradual rollout, one step at a time: 5 → 25 → 50 → 100, `0` rolls back. |
 | `flagsweep review --base main` | PR review: risky changes (money, sign-in, deleting data, outside services) shipping without a flag, with the flagged version written for you: new code behind a new flag, old code as the fallback. `--write` applies it. |
+| `flagsweep ship <flag> --env Production` | Ship an experiment's winner after you approve. It decides the winner from Flagsmith's results, refuses if the code doesn't record every exposure, sets it for everyone, and checks real evaluations. |
 | `flagsweep clean <flag>` / `sweep` | Remove finished flags from the code, keeping what users get today. Concluded experiments ship the winner. |
 | `flagsweep mcp` | The same, as tools for an AI assistant. Changes are plan → you approve → apply. |
 | `flagsweep gate --install` | Claude Code hook in front of Flagsmith's own MCP server: blocks a flag change that would break the code. |
@@ -160,7 +161,7 @@ characters of output.
 ## Development
 
 ```sh
-npm test              # 283 unit tests
+npm test              # 286 unit tests
 npm run test:e2e      # 12 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```

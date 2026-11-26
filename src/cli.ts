@@ -425,6 +425,36 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- ship --------------------------------------------------------------------
+
+withAuditOptions(withConnection(program.command('ship')))
+  .description("Ship a running experiment's winner to everyone: decided from Flagsmith's results, refused if the code doesn't record every exposure, set so every user gets it, then verified on real evaluations. Asks first.")
+  .argument('<flag>', 'flag whose experiment to finish')
+  .argument('[roots...]', 'repository roots', ['.'])
+  .requiredOption('--env <name>', 'environment')
+  .option('--yes', 'do not ask before shipping')
+  .action(async (flag: string, roots: string[], opts) => {
+    const { applyShip, planShip, renderShipPlan } = await import('./experiment/ship.js');
+    const config = configFrom(roots, opts);
+    const client = clientFor(config);
+    const plan = await planShip({ flag, environment: opts.env, threshold: config.threshold }, { client, projectId: requireProject(config), scan: scanAll(config.roots, { exclude: config.exclude }) });
+    if ('error' in plan) throw new Error(plan.error);
+    console.log(renderShipPlan(plan));
+    if (plan.problems.length > 0) {
+      process.exitCode = 1;
+      return;
+    }
+    if (!(await confirm('\nShip it?', opts.yes))) {
+      console.log('Nothing changed.');
+      return;
+    }
+    const check = await applyShip(plan, client);
+    const ok = check.got === check.of;
+    console.log((ok ? pc.green : pc.red)(`${ok ? '✓' : '✗'} ${check.got} of ${check.of} sampled users get ${JSON.stringify(plan.value)}.${ok ? '' : ` They got: ${JSON.stringify(check.values)}.`}`));
+    if (ok) console.log(pc.dim(`Every user gets one value now: flagsweep clean ${flag} removes the flag from the code.`));
+    else process.exitCode = 1;
+  });
+
 // ---- panel -------------------------------------------------------------------
 
 withAuditOptions(withConnection(program.command('panel')))
