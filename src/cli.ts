@@ -96,8 +96,16 @@ withAuditOptions(withConnection(program.command('audit')))
     const config = configFrom(roots, opts);
     const { audit, snapshot } = await runAudit(config, { usage: Boolean(opts.usage) });
     const format = opts.json ? 'json' : (opts.format as string);
+    // JSON carries each flag's live values per environment too (editor integrations show them).
+    let values: Record<string, Record<string, { enabled: boolean; value: FeatureStateValue; overrides: number }>> | undefined;
+    if (format === 'json') {
+      const { buildRows } = await import('./dash/model.js');
+      values = Object.fromEntries(buildRows(audit, snapshot).map((row) => [row.flag, Object.fromEntries(snapshot.environments
+        .filter((e) => row.cells.has(e.id))
+        .map((e) => { const c = row.cells.get(e.id)!; return [e.name, { enabled: c.enabled, value: c.value, overrides: c.overrides }]; }))]));
+    }
     const report = format === 'json'
-      ? JSON.stringify(audit, null, 2)
+      ? JSON.stringify({ ...audit, values }, null, 2)
       : format === 'markdown'
         ? renderMarkdown(audit, { repositoryUrl: config.repositoryUrl ?? gitRepositoryUrl(config.root), revision: gitRevision(config.root) })
         : renderAudit(audit, { verbose: opts.verbose });

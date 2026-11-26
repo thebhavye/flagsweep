@@ -1,0 +1,59 @@
+{
+  "name": "flagsweep-vscode",
+  "displayName": "Flagsweep",
+  "description": "Live Flagsmith values above every flag read, and the reads that break underlined.",
+  "version": "0.1.0",
+  "publisher": "thebhavye",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "flagsweep.refresh",
+        "title": "Flagsweep: Refresh"
+      },
+      {
+        "command": "flagsweep.setApiKey",
+        "title": "Flagsweep: Set API key"
+      }
+    ],
+    "configuration": {
+      "title": "Flagsweep",
+      "properties": {
+        "flagsweep.apiUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Flagsmith API URL, e.g. http://localhost:8000/api/v1. Falls back to FLAGSMITH_API_URL."
+        },
+        "flagsweep.projectId": {
+          "type": "number",
+          "default": 0,
+          "description": "Flagsmith project id. Falls back to FLAGSMITH_PROJECT_ID."
+        },
+        "flagsweep.command": {
+          "type": "string",
+          "default": "npx -y flagsweep",
+          "description": "How to run Flagsweep, e.g. \"node /path/to/flagsweep/dist/cli.js\"."
+        },
+        "flagsweep.refreshOnSave": {
+          "type": "boolean",
+          "default": true,
+          "description": "Re-check when a file is saved."
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^2.5.2"
+  }
+}

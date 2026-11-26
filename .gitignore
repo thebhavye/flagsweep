@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 examples/shop/node_modules/
 .claude/
+.vscode-test/
