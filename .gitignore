@@ -11,3 +11,4 @@ __pycache__/
 examples/shop/node_modules/
 .claude/
 .vscode-test/
+*.vsix

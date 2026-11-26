@@ -10,6 +10,15 @@ Reads that break with that value are underlined:
 Hover a read for the details. The status bar shows the count; click it to refresh.
 Results update on save.
 
+## Install
+
+```sh
+cd vscode && npm run package          # builds flagsweep.vsix
+code --install-extension flagsweep.vsix
+```
+
+Or in VS Code: Extensions → ⋯ → Install from VSIX.
+
 ## Setup
 
 1. Settings: `flagsweep.apiUrl` (for example `http://localhost:8000/api/v1`) and
