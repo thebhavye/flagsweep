@@ -123,6 +123,28 @@ the code and blocks the ones that would break it. Tested live: an assistant sent
 `12.5` despite a warning in the flag's description; the hook stopped it and
 suggested 12 or 13.
 
+## Agent skill: prove it works
+
+[`skills/flagsmith-prove-it-works`](skills/flagsmith-prove-it-works) takes a
+coding agent through a whole experiment with the official Flagsmith CLI. It uses
+nothing from Flagsweep; it runs on the CLI, `git grep` and the CLI's `api`
+command:
+1. Checks that the code records exposures and sends the conversion event, and
+   fixes the code if not.
+2. Creates keyed variants, the metric and the experiment.
+3. Reads the results, with a sample-ratio check.
+4. Ships the winner.
+5. Verifies that every user gets it.
+
+It stops for a person before the experiment starts and before the winner ships.
+
+A recorded run ([DEMO.md](skills/flagsmith-prove-it-works/DEMO.md)): the agent
+found and fixed the cart page's missing exposure, ran the experiment, flagged
+that the traffic looked simulated, and after approval shipped `buy_now` and
+confirmed 20 of 20 users got it. That took 25 turns and 11k output tokens, for
+$0.40. Every Flagsmith step after the code check returned about 2,500
+characters of output.
+
 ## Found in Flagsmith along the way
 
 - **Completing an experiment can leave its variant live** (2.294.0). After
@@ -131,6 +153,7 @@ suggested 12 or 13.
 - **Two OpenFeature provider bugs**, with patches that pass each project's test
   suite: the Python provider's `get_float_value` never works, and the Node
   provider's `parseFloat("1,000")` returns `1`. See [docs/upstream](docs/upstream).
+- **Completing an experiment with a winning variant left the default on the control** (2.294.0): the winner's weight stayed at 0, and the leftover override can't be edited or deleted. The agent skill sets both before completing.
 - Percentage-split segments need `property: "$.identity.key"`. A blank property
   returns a 500.
 
