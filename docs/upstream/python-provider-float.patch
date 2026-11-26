@@ -1,0 +1,115 @@
+diff --git a/openfeature_flagsmith/provider.py b/openfeature_flagsmith/provider.py
+index 4e21316..9cda674 100644
+--- a/openfeature_flagsmith/provider.py
++++ b/openfeature_flagsmith/provider.py
+@@ -1,5 +1,6 @@
+ import json
+ import logging
++import re
+ import typing
+ from json import JSONDecodeError
+ 
+@@ -32,6 +33,28 @@ _BASIC_FLAG_TYPE_MAPPINGS = {
+     FlagType.STRING: str,
+ }
+ 
++# A plain decimal number, as typed in the dashboard: no "nan", "inf", commas
++# or units, which float() would otherwise accept or which mean something else.
++_DECIMAL = re.compile(r"-?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?")
++
++
++def _as_float(value: typing.Any) -> typing.Optional[float]:
++    """
++    A Flagsmith value read as a float, or None if it isn't a number.
++
++    Flagsmith stores feature state values as strings, integers or booleans;
++    there is no float type. A decimal typed in the dashboard (0.15) is stored
++    as the string "0.15", and a whole number (2) as the integer 2. So without
++    this, resolve_float_details can never return a Flagsmith value.
++    """
++    if isinstance(value, bool):
++        return None
++    if isinstance(value, (int, float)):
++        return float(value)
++    if isinstance(value, str) and _DECIMAL.fullmatch(value.strip()):
++        return float(value.strip())
++    return None
++
+ 
+ class FlagsmithProvider(AbstractProvider):
+     def __init__(
+@@ -300,6 +323,11 @@ class FlagsmithProvider(AbstractProvider):
+                 error_message="Flag '%s' is not enabled." % flag_key,
+             )
+ 
++        if flag_type is FlagType.FLOAT:
++            as_float = _as_float(flag.value)
++            if as_float is not None:
++                return self._build_details(flag, as_float, evaluation_context)
++
+         required_type = _BASIC_FLAG_TYPE_MAPPINGS.get(flag_type)
+         if required_type and isinstance(flag.value, required_type):
+             return self._build_details(flag, flag.value, evaluation_context)
+diff --git a/tests/test_provider.py b/tests/test_provider.py
+index ea503ef..5c2d015 100644
+--- a/tests/test_provider.py
++++ b/tests/test_provider.py
+@@ -1202,3 +1202,58 @@ def test_package_root_reexports() -> None:
+     assert openfeature_flagsmith.FlagsmithProvider is FlagsmithProvider
+     assert openfeature_flagsmith.EXPOSURE_TRACKING_EVENT == "feature_flag.exposure"
+     assert openfeature_flagsmith.FlagsmithExposureHook is not None
++
++
++@pytest.mark.parametrize(
++    "value, expected",
++    [
++        # Flagsmith has no float type: a decimal typed in the dashboard is
++        # stored as a string, a whole number as an integer.
++        ("0.15", 0.15),
++        ("12.5", 12.5),
++        ("-0.5", -0.5),
++        (" 2.0 ", 2.0),
++        ("1e3", 1000.0),
++        (2, 2.0),
++        (0, 0.0),
++        (1.5, 1.5),
++    ],
++)
++def test_resolve_float_details_reads_flagsmith_numbers(
++    mock_flagsmith_client: MagicMock,
++    value: object,
++    expected: float,
++) -> None:
++    # Given
++    key = "discount_rate"
++    provider = FlagsmithProvider(mock_flagsmith_client)
++    mock_flagsmith_client.get_environment_flags.return_value = Flags(
++        {key: Flag(feature_id=1, feature_name=key, enabled=True, value=value)}
++    )
++
++    # When
++    result = provider.resolve_float_details(key, default_value=0.0)
++
++    # Then
++    assert result.value == expected
++    assert isinstance(result.value, float)
++
++
++@pytest.mark.parametrize("value", ["1,000", "10%", "nan", "inf", "abc", "", True, False])
++def test_resolve_float_details_when_value_is_not_a_number(
++    mock_flagsmith_client: MagicMock,
++    value: object,
++) -> None:
++    # Given
++    key = "discount_rate"
++    provider = FlagsmithProvider(mock_flagsmith_client)
++    mock_flagsmith_client.get_environment_flags.return_value = Flags(
++        {key: Flag(feature_id=1, feature_name=key, enabled=True, value=value)}
++    )
++
++    # When
++    with pytest.raises(TypeMismatchError) as e:
++        provider.resolve_float_details(key, default_value=0.0)
++
++    # Then
++    assert e.value.error_code == ErrorCode.TYPE_MISMATCH

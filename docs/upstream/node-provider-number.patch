@@ -1,0 +1,56 @@
+diff --git a/libs/providers/flagsmith/src/lib/flagsmith-provider.spec.ts b/libs/providers/flagsmith/src/lib/flagsmith-provider.spec.ts
+index eff9902..559b853 100644
+--- a/libs/providers/flagsmith/src/lib/flagsmith-provider.spec.ts
++++ b/libs/providers/flagsmith/src/lib/flagsmith-provider.spec.ts
+@@ -450,6 +450,32 @@ describe('FlagsmithOpenFeatureProvider', () => {
+         expect(result.value).toBe(42);
+         expect(result.reason).toBe(StandardResolutionReasons.TARGETING_MATCH);
+       });
++
++      it('should return a decimal stored as a string', async () => {
++        // Flagsmith has no float type: a decimal typed in the dashboard is stored as a string.
++        mockFlags.getFlag.mockReturnValue({ enabled: true, value: '12.5', isDefault: false } as BaseFlag);
++        const result = await defaultProvider.resolveNumberEvaluation('test-flag', 0, evaluationContext, loggerMock);
++        expect(result.value).toBe(12.5);
++        expect(result.reason).toBe(StandardResolutionReasons.TARGETING_MATCH);
++      });
++
++      it.each(['1,000', '10%', '12px', ''])(
++        'should return default value instead of part of the number when flag value is %p',
++        async (value) => {
++          mockFlags.getFlag.mockReturnValue({ enabled: true, value, isDefault: false } as BaseFlag);
++          const result = await defaultProvider.resolveNumberEvaluation('test-flag', 7, evaluationContext, loggerMock);
++          expect(result.value).toBe(7);
++          expect(result.reason).toBe(StandardResolutionReasons.ERROR);
++          expect(result.errorCode).toBe(ErrorCode.TYPE_MISMATCH);
++        },
++      );
++
++      it('should return default value when flag value is a boolean', async () => {
++        mockFlags.getFlag.mockReturnValue({ enabled: true, value: true, isDefault: false } as BaseFlag);
++        const result = await defaultProvider.resolveNumberEvaluation('test-flag', 7, evaluationContext, loggerMock);
++        expect(result.value).toBe(7);
++        expect(result.errorCode).toBe(ErrorCode.TYPE_MISMATCH);
++      });
+     });
+ 
+     describe('resolveObjectEvaluation', () => {
+diff --git a/libs/providers/flagsmith/src/lib/type-factory.ts b/libs/providers/flagsmith/src/lib/type-factory.ts
+index b51fc5b..8f11fa3 100644
+--- a/libs/providers/flagsmith/src/lib/type-factory.ts
++++ b/libs/providers/flagsmith/src/lib/type-factory.ts
+@@ -3,8 +3,12 @@ import type { FlagValue, JsonValue } from '@openfeature/server-sdk';
+ export type FlagType = 'string' | 'number' | 'object' | 'boolean';
+ 
+ const toNumber = (value: unknown): number | undefined => {
+-  if (typeof value === 'number' && Number.isFinite(value)) return value;
+-  const parsed = parseFloat(value as string);
++  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
++  // Number(), not parseFloat(): parseFloat stops at the first character that
++  // isn't part of a number, so "1,000" became 1 and "10%" became 10, with no
++  // error. This matches @openfeature/flagsmith-client-provider, which uses Number().
++  if (typeof value !== 'string' || value.trim() === '') return undefined;
++  const parsed = Number(value);
+   return Number.isFinite(parsed) ? parsed : undefined;
+ };
+ 
