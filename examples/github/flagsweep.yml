@@ -18,6 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # lets the review compare with the base branch
       - uses: OWNER/flagsweep@main # wherever this repository is published
         with:
           api-url: https://flagsmith.example.com/api/v1

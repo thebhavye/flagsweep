@@ -42,12 +42,13 @@ is refused.
 | `flagsweep dash` | Terminal dashboard: every flag across environments. Toggle or edit; each change is checked against the code before you confirm. |
 | `flagsweep user <id> --env Production` | What one user gets, why (default, segment, override, experiment), and what each read does with it. |
 | `flagsweep rollout <flag> 5 --env Production` | Gradual rollout, one step at a time: 5 → 25 → 50 → 100, `0` rolls back. |
+| `flagsweep review --base main` | PR review: risky changes (money, sign-in, deleting data, outside services) shipping without a flag, with the flagged version written for you: new code behind a new flag, old code as the fallback. `--write` applies it. |
 | `flagsweep clean <flag>` / `sweep` | Remove finished flags from the code, keeping what users get today. Concluded experiments ship the winner. |
 | `flagsweep mcp` | The same, as tools for an AI assistant. Changes are plan → you approve → apply. |
 | `flagsweep gate --install` | Claude Code hook in front of Flagsmith's own MCP server: blocks a flag change that would break the code. |
 | `flagsweep doctor` | Checks the setup, including whether Flagsmith can reach the guard. |
 | [VS Code extension](vscode) | Live values above every flag read; broken reads underlined. |
-| [GitHub Action](action.yml) | Comments on pull requests; with `mode: sweep`, opens a PR that removes finished flags. |
+| [GitHub Action](action.yml) | Comments on pull requests with the audit and the review; with `mode: sweep`, opens a PR that removes finished flags. |
 
 Connection: `FLAGSMITH_API_URL`, `FLAGSMITH_API_KEY` (organisation key) and
 `FLAGSMITH_PROJECT_ID`. Several repositories can be checked as one code base:
@@ -125,7 +126,7 @@ suggested 12 or 13.
 ## Development
 
 ```sh
-npm test              # 269 unit tests
+npm test              # 275 unit tests
 npm run test:e2e      # 12 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```

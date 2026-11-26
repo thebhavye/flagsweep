@@ -210,6 +210,25 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
     return 'error' in result ? refusal(result.error) : text(renderUser(result));
   });
 
+  server.registerTool('review_changes', {
+    title: 'Review a branch for risky changes not behind a flag',
+    description: 'Compare the working tree with a base branch and list changes that touch money, sign-in, deleting data or outside services (or are large) and ship without a flag, each with the flagged version of the function: the new code behind a new flag, the old code as the fallback. Use before opening a pull request. Changes nothing; apply a suggestion with your own edit, then roll the flag out with plan_rollout.',
+    inputSchema: { base: z.string().default('origin/main').describe('Branch to compare with, e.g. "main" or "origin/main"') },
+    annotations: { readOnlyHint: true, openWorldHint: false },
+  }, async ({ base }) => {
+    const { changedFiles, renderReview, reviewChanges } = await import('../review/index.js');
+    const sections: string[] = [];
+    for (const root of config.roots) {
+      try {
+        const findings = reviewChanges(changedFiles(root, base), scanAll([root], { exclude: config.exclude }).references);
+        sections.push((config.roots.length > 1 ? `${path.basename(root)}:\n` : '') + renderReview(findings, { markdown: true }));
+      } catch (error) {
+        sections.push(`${path.basename(root)}: couldn't compare with ${base} (${(error as Error).message.split('\n')[0]}).`);
+      }
+    }
+    return text(sections.join('\n\n'));
+  });
+
   // ---- plans ----------------------------------------------------------------
 
   server.registerTool('plan_value_change', {

@@ -425,6 +425,35 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- review ------------------------------------------------------------------
+
+program.command('review')
+  .description('Review a branch: find risky changes (money, sign-in, deleting data, outside services, large) that ship without a flag, and write the flagged version, with the old code as the fallback.')
+  .argument('[root]', 'repository root', '.')
+  .option('--base <ref>', 'branch to compare with', 'origin/main')
+  .addOption(new Option('--format <format>', 'output format').choices(['text', 'markdown']).default('text'))
+  .option('--output <file>', 'write the review to a file (appends, so it can follow an audit report)')
+  .option('--write', 'put each suggestion into the files (review the diff before committing)')
+  .option('--fail-on-risky', 'exit 1 when a risky change is not behind a flag')
+  .action(async (root: string, opts) => {
+    const { applySuggestions, changedFiles, renderReview, reviewChanges } = await import('./review/index.js');
+    const absolute = path.resolve(root);
+    const files = changedFiles(absolute, opts.base);
+    const findings = reviewChanges(files, scan(absolute).references);
+    const report = renderReview(findings, { markdown: opts.format === 'markdown' });
+    if (opts.output) {
+      const { appendFileSync } = await import('node:fs');
+      appendFileSync(opts.output, `\n\n${report}\n`);
+    } else {
+      console.log(report);
+    }
+    if (opts.write) {
+      const written = applySuggestions(absolute, findings, files);
+      console.log(written.length > 0 ? pc.green(`\nUpdated ${written.join(', ')}. Review the diff, then roll the flags out with flagsweep rollout.`) : pc.dim('\nNothing to write.'));
+    }
+    if (opts.failOnRisky && findings.some((f) => !f.gated)) process.exitCode = 1;
+  });
+
 // ---- rollout -----------------------------------------------------------------
 
 withConnection(program.command('rollout'))

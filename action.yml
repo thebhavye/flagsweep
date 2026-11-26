@@ -9,6 +9,9 @@ inputs:
   mode:
     description: "audit: check and comment (pull requests and pushes). sweep: open a pull request that removes every finished flag (run it on a schedule)."
     default: audit
+  review:
+    description: "On pull requests, also review the diff: risky changes (money, sign-in, deleting data, outside services) that ship without a flag, with the flagged version to paste in. Needs fetch-depth: 0 on actions/checkout."
+    default: 'true'
   sweep-branch:
     description: Branch the sweep pull request is opened from. Reused, so there is only ever one open.
     default: flagsweep/remove-finished-flags
@@ -79,6 +82,8 @@ runs:
         IGNORE_ENVIRONMENTS: ${{ inputs.ignore-environments }}
         REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
         CLI: ${{ github.action_path }}/dist/cli.js
+        REVIEW: ${{ inputs.review }}
+        BASE_REF: ${{ github.base_ref }}
       run: |
         report="$RUNNER_TEMP/flagsweep.md"
         args=(audit "$SCAN_PATH" --format markdown --output "$report" --repository-url "$REPOSITORY_URL")
@@ -89,6 +94,11 @@ runs:
         NO_COLOR=1 node "$CLI" "${args[@]}"
         status=$?
         set -e
+        # On a pull request: which risky changes ship without a flag, with the flagged version.
+        if [ "$REVIEW" = "true" ] && [ -n "$BASE_REF" ]; then
+          git fetch --quiet --no-tags origin "$BASE_REF" 2>/dev/null || true
+          NO_COLOR=1 node "$CLI" review "$SCAN_PATH" --base "origin/$BASE_REF" --format markdown --output "$report" || echo "::warning::Flagsweep review skipped (fetch-depth: 0 on actions/checkout gives it the base branch)."
+        fi
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "status=$status" >> "$GITHUB_OUTPUT"
         [ -f "$report" ] && cat "$report" >> "$GITHUB_STEP_SUMMARY"

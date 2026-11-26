@@ -75,7 +75,7 @@ describe('Flagsweep as an MCP server', () => {
   it('offers read-only tools, and the two change tools marked destructive unless read-only', async () => {
     const { client } = await setup();
     const tools = (await client.listTools()).tools;
-    expect(tools.map((t) => t.name).sort()).toEqual(['apply_clean', 'apply_experiment', 'apply_rollout', 'apply_value_change', 'audit', 'check_value', 'doctor', 'explain_flag', 'explain_user', 'plan_clean', 'plan_experiment', 'plan_rollout', 'plan_value_change']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['apply_clean', 'apply_experiment', 'apply_rollout', 'apply_value_change', 'audit', 'check_value', 'doctor', 'explain_flag', 'explain_user', 'plan_clean', 'plan_experiment', 'plan_rollout', 'plan_value_change', 'review_changes']);
     expect(tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).sort()).toEqual(['apply_clean', 'apply_experiment', 'apply_rollout', 'apply_value_change']);
     const readOnly = await setup({ readOnly: true });
     expect((await readOnly.client.listTools()).tools.map((t) => t.name)).not.toContain('apply_value_change');
