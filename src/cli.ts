@@ -417,6 +417,17 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- dash --------------------------------------------------------------------
+
+withAuditOptions(withConnection(program.command('dash')))
+  .description('Terminal dashboard: every flag across environments, with what the code makes of it. Toggle or edit a value; each change is checked against the code before you confirm it.')
+  .argument('[roots...]', 'repository roots', ['.'])
+  .action(async (roots: string[], opts) => {
+    const { runDashboard } = await import('./dash/index.js');
+    const config = configFrom(roots, opts);
+    await runDashboard({ config, client: clientFor(config), projectId: requireProject(config) });
+  });
+
 // ---- user --------------------------------------------------------------------
 
 withConnection(program.command('user'))
