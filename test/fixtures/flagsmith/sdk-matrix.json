@@ -1,0 +1,157 @@
+[
+ {
+  "flagsmith": "on 10",
+  "node getNumberValue": {
+   "value": 10,
+   "error": null
+  },
+  "node getStringValue": {
+   "value": "10",
+   "error": null
+  },
+  "web getNumberValue": {
+   "value": 10,
+   "error": null
+  },
+  "web getStringValue": {
+   "value": "10",
+   "error": null
+  },
+  "python get_integer_value": {
+   "value": 10,
+   "error": null
+  },
+  "python get_float_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_string_value": {
+   "value": "default",
+   "error": "TYPE_MISMATCH"
+  }
+ },
+ {
+  "flagsmith": "on \"12.5\"",
+  "node getNumberValue": {
+   "value": 12.5,
+   "error": null
+  },
+  "node getStringValue": {
+   "value": "12.5",
+   "error": null
+  },
+  "web getNumberValue": {
+   "value": 12.5,
+   "error": null
+  },
+  "web getStringValue": {
+   "value": "12.5",
+   "error": null
+  },
+  "python get_integer_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_float_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_string_value": {
+   "value": "12.5",
+   "error": null
+  }
+ },
+ {
+  "flagsmith": "on \"1,000\"",
+  "node getNumberValue": {
+   "value": 1,
+   "error": null
+  },
+  "node getStringValue": {
+   "value": "1,000",
+   "error": null
+  },
+  "web getNumberValue": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "web getStringValue": {
+   "value": "1,000",
+   "error": null
+  },
+  "python get_integer_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_float_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_string_value": {
+   "value": "1,000",
+   "error": null
+  }
+ },
+ {
+  "flagsmith": "on \"10%\"",
+  "node getNumberValue": {
+   "value": 10,
+   "error": null
+  },
+  "node getStringValue": {
+   "value": "10%",
+   "error": null
+  },
+  "web getNumberValue": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "web getStringValue": {
+   "value": "10%",
+   "error": null
+  },
+  "python get_integer_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_float_value": {
+   "value": 0,
+   "error": "TYPE_MISMATCH"
+  },
+  "python get_string_value": {
+   "value": "10%",
+   "error": null
+  }
+ },
+ {
+  "flagsmith": "off 10",
+  "node getNumberValue": {
+   "value": 0,
+   "error": "GENERAL"
+  },
+  "node getStringValue": {
+   "value": "default",
+   "error": "GENERAL"
+  },
+  "web getNumberValue": {
+   "value": 10,
+   "error": null
+  },
+  "web getStringValue": {
+   "value": "10",
+   "error": null
+  },
+  "python get_integer_value": {
+   "value": 0,
+   "error": "GENERAL"
+  },
+  "python get_float_value": {
+   "value": 0,
+   "error": "GENERAL"
+  },
+  "python get_string_value": {
+   "value": "default",
+   "error": "GENERAL"
+  }
+ }
+]
