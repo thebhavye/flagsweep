@@ -1,0 +1,27 @@
+# .github/workflows/flagsweep-sweep.yml
+# Once a week, opens (or updates) one pull request that removes every
+# finished flag: stale ones keep today's value, concluded experiments ship
+# the winner. You review and merge it; nothing changes in Flagsmith until
+# the flags are archived after the deploy.
+name: Remove finished flags
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write # push the branch
+  pull-requests: write # open the pull request
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: OWNER/flagsweep@main # wherever this repository is published
+        with:
+          mode: sweep
+          api-url: https://flagsmith.example.com/api/v1
+          api-key: ${{ secrets.FLAGSMITH_API_KEY }}
+          project: 12

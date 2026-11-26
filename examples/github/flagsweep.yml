@@ -1,0 +1,26 @@
+# .github/workflows/flagsweep.yml
+# Audits Flagsmith flags on every pull request and comments with the result.
+# On pushes to the default branch it also sends code references to Flagsmith,
+# so the dashboard shows where each flag is used.
+name: Flagsweep
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write # to comment the report
+
+jobs:
+  flags:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: OWNER/flagsweep@main # wherever this repository is published
+        with:
+          api-url: https://flagsmith.example.com/api/v1
+          api-key: ${{ secrets.FLAGSMITH_API_KEY }}
+          project: 12
+          fail-on: error # fail on code reading flags that don't exist

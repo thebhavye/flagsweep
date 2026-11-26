@@ -1,0 +1,165 @@
+name: Flagsweep
+description: Audit Flagsmith feature flags on every pull request. Finds broken flag reads, stale flags and experiments with a winner, and comments with how to remove them.
+author: Flagsweep
+branding:
+  icon: filter
+  color: purple
+
+inputs:
+  mode:
+    description: "audit: check and comment (pull requests and pushes). sweep: open a pull request that removes every finished flag (run it on a schedule)."
+    default: audit
+  sweep-branch:
+    description: Branch the sweep pull request is opened from. Reused, so there is only ever one open.
+    default: flagsweep/remove-finished-flags
+  sweep-limit:
+    description: At most this many flags per sweep pull request, so it stays reviewable.
+    default: '10'
+  api-url:
+    description: Flagsmith API URL, for example https://flagsmith.example.com/api/v1
+    required: true
+  api-key:
+    description: Organisation master API key. Pass it from a secret.
+    required: true
+  project:
+    description: Flagsmith project id.
+    required: true
+  path:
+    description: Folder to scan, relative to the repository root.
+    default: .
+  fail-on:
+    description: Fail the check when a flag at or above this level is found (error, action, info, or none).
+    default: error
+  comment:
+    description: Comment on the pull request with the report, updating the same comment on later runs.
+    default: 'true'
+  push-references:
+    description: On pushes to the default branch, send code references to Flagsmith so its dashboard shows where each flag is used.
+    default: 'true'
+  stale-days:
+    description: Override the project's stale_flags_limit_days.
+    default: ''
+  ignore-environments:
+    description: Space-separated environment names to leave out of the "same for every user" check.
+    default: ''
+  github-token:
+    description: Token used to comment on the pull request.
+    default: ${{ github.token }}
+
+outputs:
+  report:
+    description: Path to the Markdown report.
+    value: ${{ steps.audit.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+
+    - name: Build Flagsweep
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --no-audit --no-fund --silent && npm run build --silent
+
+    # Inputs reach the scripts through environment variables, never by
+    # pasting them into the script text, so a crafted input can't inject commands.
+    - name: Audit flags
+      id: audit
+      if: inputs.mode != 'sweep'
+      shell: bash
+      env:
+        FLAGSMITH_API_URL: ${{ inputs.api-url }}
+        FLAGSMITH_API_KEY: ${{ inputs.api-key }}
+        FLAGSMITH_PROJECT_ID: ${{ inputs.project }}
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        STALE_DAYS: ${{ inputs.stale-days }}
+        IGNORE_ENVIRONMENTS: ${{ inputs.ignore-environments }}
+        REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+        CLI: ${{ github.action_path }}/dist/cli.js
+      run: |
+        report="$RUNNER_TEMP/flagsweep.md"
+        args=(audit "$SCAN_PATH" --format markdown --output "$report" --repository-url "$REPOSITORY_URL")
+        [ "$FAIL_ON" != "none" ] && args+=(--fail-on "$FAIL_ON")
+        [ -n "$STALE_DAYS" ] && args+=(--stale-days "$STALE_DAYS")
+        if [ -n "$IGNORE_ENVIRONMENTS" ]; then read -ra envs <<< "$IGNORE_ENVIRONMENTS"; args+=(--ignore-env "${envs[@]}"); fi
+        set +e
+        NO_COLOR=1 node "$CLI" "${args[@]}"
+        status=$?
+        set -e
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+        [ -f "$report" ] && cat "$report" >> "$GITHUB_STEP_SUMMARY"
+        # 1 means flags were found at the fail-on level; anything else is a real failure.
+        if [ "$status" -gt 1 ]; then exit "$status"; fi
+
+    - name: Comment on the pull request
+      if: inputs.comment == 'true' && github.event_name == 'pull_request' && steps.audit.outputs.report != ''
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        REPORT: ${{ steps.audit.outputs.report }}
+      run: node "${{ github.action_path }}/scripts/comment.mjs"
+
+    - name: Send code references to Flagsmith
+      if: inputs.mode != 'sweep' && inputs.push-references == 'true' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+      shell: bash
+      env:
+        FLAGSMITH_API_URL: ${{ inputs.api-url }}
+        FLAGSMITH_API_KEY: ${{ inputs.api-key }}
+        FLAGSMITH_PROJECT_ID: ${{ inputs.project }}
+        SCAN_PATH: ${{ inputs.path }}
+        REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
+        CLI: ${{ github.action_path }}/dist/cli.js
+      run: NO_COLOR=1 node "$CLI" scan "$SCAN_PATH" --push --repository-url "$REPOSITORY_URL"
+
+    - name: Result
+      if: steps.audit.outputs.status == '1'
+      shell: bash
+      run: |
+        echo "::error::Flagsweep found flags at the '${{ inputs.fail-on }}' level. See the job summary."
+        exit 1
+
+    # The flag-removal bot. It does the work on its own and stops at a pull
+    # request: a person reviewing and merging it is the approval, and nothing
+    # in Flagsmith changes until someone archives the flags after the deploy.
+    - name: Open a pull request removing finished flags
+      if: inputs.mode == 'sweep'
+      shell: bash
+      env:
+        FLAGSMITH_API_URL: ${{ inputs.api-url }}
+        FLAGSMITH_API_KEY: ${{ inputs.api-key }}
+        FLAGSMITH_PROJECT_ID: ${{ inputs.project }}
+        GH_TOKEN: ${{ inputs.github-token }}
+        SCAN_PATH: ${{ inputs.path }}
+        STALE_DAYS: ${{ inputs.stale-days }}
+        LIMIT: ${{ inputs.sweep-limit }}
+        BRANCH: ${{ inputs.sweep-branch }}
+        BASE: ${{ github.event.repository.default_branch }}
+        CLI: ${{ github.action_path }}/dist/cli.js
+      run: |
+        set -euo pipefail
+        title="$RUNNER_TEMP/flagsweep-sweep-title.txt"
+        body="$RUNNER_TEMP/flagsweep-sweep-body.md"
+        args=(sweep "$SCAN_PATH" --write --diffs --pr-title "$title" --pr-body "$body")
+        [ -n "$LIMIT" ] && args+=(--limit "$LIMIT")
+        [ -n "$STALE_DAYS" ] && args+=(--stale-days "$STALE_DAYS")
+        NO_COLOR=1 node "$CLI" "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+        if git diff --quiet; then
+          echo "No finished flags to remove." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
+        fi
+        git config user.name "flagsweep[bot]"
+        git config user.email "flagsweep-bot@users.noreply.github.com"
+        git switch -C "$BRANCH"
+        git commit -aqm "$(cat "$title")"
+        git push --force --quiet origin "$BRANCH"
+        number=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+        if [ -n "$number" ]; then
+          gh pr edit "$number" --title "$(cat "$title")" --body-file "$body"
+          echo "Updated pull request #$number." | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          gh pr create --head "$BRANCH" --base "$BASE" --title "$(cat "$title")" --body-file "$body" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
