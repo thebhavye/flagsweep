@@ -425,6 +425,36 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- init --------------------------------------------------------------------
+
+withConnection(program.command('init'))
+  .description('Start a new app with Flagsmith wired in: flag helpers that record experiment exposures, example flags, CI checks and an MCP configuration.')
+  .argument('<dir>', 'folder for the new app (must be new or empty)')
+  .addOption(new Option('--template <name>', 'starter').choices(['express']).default('express'))
+  .option('--create-flags', "create the app's flags in Flagsmith (listed in flagsmith.flags.json); asks first")
+  .option('--yes', 'with --create-flags: do not ask')
+  .action(async (dir: string, opts) => {
+    const { createFlags, declaredFlags, planFlags, scaffold } = await import('./init/index.js');
+    const target = path.resolve(dir);
+    const files = scaffold(target, path.basename(target), opts.template);
+    console.log(`${pc.green('✓')} Created ${path.relative(process.cwd(), target) || target}: ${files.length} files.`);
+    if (opts.createFlags) {
+      const config = configFrom([target], opts);
+      const client = clientFor(config);
+      const projectId = requireProject(config);
+      const { create, existing } = await planFlags(client, projectId, declaredFlags(target));
+      for (const name of existing) console.log(pc.dim(`  ${name} already exists in Flagsmith`));
+      if (create.length > 0) {
+        for (const f of create) console.log(`  will create ${pc.bold(f.name)}: ${f.variants ? `"${f.value}" with variant${f.variants.length > 1 ? 's' : ''} ${f.variants.map((v) => `"${v}"`).join(', ')}` : f.enabled ? 'on' : 'off'}`);
+        if (await confirm('Create them?', opts.yes)) {
+          const created = await createFlags(client, projectId, create);
+          console.log(`${pc.green('✓')} Created ${created.join(', ')} in Flagsmith.`);
+        }
+      }
+    }
+    console.log(`\nNext:\n  cd ${dir}\n  cp .env.example .env    # fill in the keys\n  npm install && npm start\n  npx flagsweep audit .   # the code and Flagsmith, checked against each other`);
+  });
+
 // ---- review ------------------------------------------------------------------
 
 program.command('review')

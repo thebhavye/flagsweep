@@ -1,0 +1,14 @@
+{
+  "name": "{{name}}",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "flags": "npx -y flagsweep audit .",
+    "flags:review": "npx -y flagsweep review --base origin/main"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "^9.5.0",
+    "express": "^5.1.0"
+  }
+}

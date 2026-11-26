@@ -1,0 +1,16 @@
+{
+  "flags": [
+    {
+      "name": "new_welcome",
+      "description": "Rollout: the new welcome text. Turn on gradually with flagsweep rollout.",
+      "enabled": false
+    },
+    {
+      "name": "signup_cta",
+      "description": "Experiment: the call to action. \"sign_up\" is the control, \"start_free\" the variant. Metric: the \"signup\" event.",
+      "enabled": true,
+      "value": "sign_up",
+      "variants": ["start_free"]
+    }
+  ]
+}

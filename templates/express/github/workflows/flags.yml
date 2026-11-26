@@ -1,0 +1,25 @@
+# Checks every pull request against Flagsmith: flag reads that break,
+# experiments that would miss users, and risky changes without a flag.
+name: Flags
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  flagsweep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: thebhavye/flagsweep@main
+        with:
+          api-url: ${{ vars.FLAGSMITH_API_URL }}
+          api-key: ${{ secrets.FLAGSMITH_API_KEY }}
+          project: ${{ vars.FLAGSMITH_PROJECT_ID }}
