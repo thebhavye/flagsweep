@@ -1,0 +1,12 @@
+{
+  "name": "lumen-shop",
+  "private": true,
+  "type": "module",
+  "description": "A small shop running an A/B test on its buy button with Flagsmith Experimentation.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "^9.4.0"
+  }
+}

@@ -1,0 +1,300 @@
+{
+  "shoppersPerRun": 3000,
+  "truth": {
+    "click": {
+      "checkout": 0.36,
+      "buy_now": 0.354
+    },
+    "purchase": {
+      "checkout": 0.18,
+      "buy_now": 0.177
+    },
+    "lift": -0.01666666666666672
+  },
+  "exposureFindings": [
+    {
+      "kind": "exposure",
+      "file": "pages/cart.mjs",
+      "line": 7,
+      "message": "Shows this flag's variant with getFeatureValue(), which records no exposure. Flagsmith counts only exposed users, so everyone who sees the variant here is left out of experiment \"Buy button copy: Run 1: the shop as written\": their conversions never reach the results.",
+      "hint": "Read it with getExperimentFlag() (useExperiment() in React) where the variant is shown, or call trackExposureEvent().",
+      "units": [
+        "exposure:pages/cart.mjs:7"
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "name": "run 1, the shop as written",
+      "experimentId": 2,
+      "tally": {
+        "new": {
+          "buy_now": {
+            "saw": 887,
+            "clicked": 235,
+            "bought": 111
+          },
+          "checkout": {
+            "saw": 885,
+            "clicked": 184,
+            "bought": 81
+          }
+        },
+        "returning": {
+          "buy_now": {
+            "saw": 632,
+            "clicked": 289,
+            "bought": 136
+          },
+          "checkout": {
+            "saw": 596,
+            "clicked": 360,
+            "bought": 177
+          }
+        }
+      },
+      "results": {
+        "metrics": [
+          {
+            "variants": {
+              "buy_now": {
+                "n": 887,
+                "sum": 111,
+                "sum_squares": 111
+              },
+              "control": {
+                "n": 885,
+                "sum": 81,
+                "sum_squares": 81
+              }
+            },
+            "inference": {
+              "buy_now": {
+                "lift": 0.36728047100087696,
+                "ci_low": -0.0032615929235995655,
+                "ci_high": 0.7378225349253535,
+                "chance_to_win": 0.9739745141879435
+              }
+            },
+            "metric_id": 1,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-23T20:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 111,
+                    "control": 81
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          },
+          {
+            "variants": {
+              "buy_now": {
+                "n": 887,
+                "sum": 235,
+                "sum_squares": 235
+              },
+              "control": {
+                "n": 885,
+                "sum": 184,
+                "sum_squares": 184
+              }
+            },
+            "inference": {
+              "buy_now": {
+                "lift": 0.274294152247439,
+                "ci_low": 0.05884827890037159,
+                "ci_high": 0.48974002559450647,
+                "chance_to_win": 0.9937078424032225
+              }
+            },
+            "metric_id": 2,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-23T20:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 235,
+                    "control": 184
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-23T20:00:00+00:00",
+              "new_identities": {
+                "buy_now": 887,
+                "control": 885
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "label": "Run 1: cart page as written"
+    },
+    {
+      "name": "run 2, the cart page fixed",
+      "experimentId": 3,
+      "tally": {
+        "new": {
+          "checkout": {
+            "saw": 889,
+            "clicked": 173,
+            "bought": 78
+          },
+          "buy_now": {
+            "saw": 883,
+            "clicked": 233,
+            "bought": 102
+          }
+        },
+        "returning": {
+          "checkout": {
+            "saw": 592,
+            "clicked": 362,
+            "bought": 179
+          },
+          "buy_now": {
+            "saw": 636,
+            "clicked": 283,
+            "bought": 135
+          }
+        }
+      },
+      "results": {
+        "metrics": [
+          {
+            "variants": {
+              "buy_now": {
+                "n": 1519,
+                "sum": 237,
+                "sum_squares": 237
+              },
+              "control": {
+                "n": 1481,
+                "sum": 257,
+                "sum_squares": 257
+              }
+            },
+            "inference": {
+              "buy_now": {
+                "lift": -0.10089066378402753,
+                "ci_low": -0.24600866323101356,
+                "ci_high": 0.0442273356629585,
+                "chance_to_win": 0.08649965298188544
+              }
+            },
+            "metric_id": 1,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-23T20:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 3,
+                    "control": 4
+                  }
+                },
+                {
+                  "bucket": "2026-11-23T21:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 234,
+                    "control": 253
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          },
+          {
+            "variants": {
+              "buy_now": {
+                "n": 1519,
+                "sum": 516,
+                "sum_squares": 516
+              },
+              "control": {
+                "n": 1481,
+                "sum": 535,
+                "sum_squares": 535
+              }
+            },
+            "inference": {
+              "buy_now": {
+                "lift": -0.05964204192379403,
+                "ci_low": -0.15133805649869633,
+                "ci_high": 0.03205397265110827,
+                "chance_to_win": 0.10118582205235815
+              }
+            },
+            "metric_id": 2,
+            "conversions_timeseries": {
+              "points": [
+                {
+                  "bucket": "2026-11-23T20:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 5,
+                    "control": 5
+                  }
+                },
+                {
+                  "bucket": "2026-11-23T21:00:00+00:00",
+                  "converted_identities": {
+                    "buy_now": 511,
+                    "control": 530
+                  }
+                }
+              ],
+              "granularity": "hour"
+            }
+          }
+        ],
+        "srm_p_value": null,
+        "exposures_timeseries": {
+          "points": [
+            {
+              "bucket": "2026-11-23T20:00:00+00:00",
+              "new_identities": {
+                "buy_now": 18,
+                "control": 18
+              }
+            },
+            {
+              "bucket": "2026-11-23T21:00:00+00:00",
+              "new_identities": {
+                "buy_now": 1501,
+                "control": 1463
+              }
+            }
+          ],
+          "granularity": "hour"
+        }
+      },
+      "label": "Run 2: cart page fixed"
+    }
+  ],
+  "shareReturning": 0.4,
+  "clickRate": {
+    "new": {
+      "checkout": 0.2,
+      "buy_now": 0.27
+    },
+    "returning": {
+      "checkout": 0.6,
+      "buy_now": 0.48
+    }
+  },
+  "metrics": {
+    "buy_click": 2,
+    "purchase": 1
+  }
+}
