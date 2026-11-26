@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" width="720" height="246" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="Measured lift of Buy now on clicks: run 1 +27.4%, run 2 −6.0%, true effect −1.7%">
+<style>
+  .surface { fill: #fcfcfb; } .primary { fill: #0b0b0b; } .secondary { fill: #52514e; }
+  .grid { stroke: #e4e3df; } .zero { stroke: #b9b8b2; } .truth { stroke: #52514e; }
+  .series-1 { stroke: #2a78d6; fill: #2a78d6; } .series-2 { stroke: #eb6834; fill: #eb6834; } .ring { stroke: #fcfcfb; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; } .primary { fill: #f0efec; } .secondary { fill: #c3c2b7; }
+    .grid { stroke: #2e2e2c; } .zero { stroke: #5a5955; } .truth { stroke: #c3c2b7; }
+    .series-1 { stroke: #3987e5; fill: #3987e5; } .series-2 { stroke: #d95926; fill: #d95926; } .ring { stroke: #1a1a19; }
+  }
+</style>
+<rect class="surface" width="720" height="246" rx="12"/>
+<text class="primary" x="24" y="32" font-size="16" font-weight="600">Measured lift of “Buy now” on clicks, with Flagsmith’s 95% range</text>
+<circle class="series-1" cx="24" cy="54" r="5"/><text class="secondary" x="34" y="58" font-size="12">Cart page as written</text>
+<circle class="series-2" cx="234" cy="54" r="5"/><text class="secondary" x="244" y="58" font-size="12">Cart page fixed</text>
+<line class="grid" x1="210" x2="210" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="210" y="220" font-size="11" text-anchor="middle">−30%</text>
+<line class="grid" x1="288.33333333333337" x2="288.33333333333337" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="288.33333333333337" y="220" font-size="11" text-anchor="middle">−15%</text>
+<line class="zero" x1="366.6666666666667" x2="366.6666666666667" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="366.6666666666667" y="220" font-size="11" text-anchor="middle">0</text>
+<line class="grid" x1="445" x2="445" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="445" y="220" font-size="11" text-anchor="middle">+15%</text>
+<line class="grid" x1="523.3333333333334" x2="523.3333333333334" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="523.3333333333334" y="220" font-size="11" text-anchor="middle">+30%</text>
+<line class="grid" x1="601.6666666666667" x2="601.6666666666667" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="601.6666666666667" y="220" font-size="11" text-anchor="middle">+45%</text>
+<line class="grid" x1="680" x2="680" y1="68" y2="202" stroke-width="1"/>
+<text class="secondary" x="680" y="220" font-size="11" text-anchor="middle">+60%</text>
+<line class="truth" x1="357.96296296296293" x2="357.96296296296293" y1="64" y2="202" stroke-width="2" stroke-dasharray="5 4"/>
+<text class="secondary" x="351.96296296296293" y="238" font-size="11" text-anchor="end">true effect −1.7%</text>
+<text class="primary" x="24" y="104" font-size="13" font-weight="600">Run 1: cart page as written</text>
+<text class="secondary" x="24" y="121" font-size="11">Flagsmith counted 1,772 of 3,000</text>
+<line class="series-1" x1="397.39854564797184" x2="622.4197911437979" y1="106" y2="106" stroke-width="2" stroke-linecap="round"/>
+<circle class="surface" cx="509.9091683958848" cy="106" r="7"/>
+<circle class="series-1" cx="509.9091683958848" cy="106" r="5" stroke="none"/>
+<text class="primary" x="509.9091683958848" y="94" font-size="12" text-anchor="middle">+27.4%</text>
+<text class="primary" x="24" y="168" font-size="13" font-weight="600">Run 2: cart page fixed</text>
+<text class="secondary" x="24" y="185" font-size="11">Flagsmith counted 3,000 of 3,000</text>
+<line class="series-2" x1="287.6345704951252" x2="383.4059634955788" y1="170" y2="170" stroke-width="2" stroke-linecap="round"/>
+<circle class="surface" cx="335.520266995352" cy="170" r="7"/>
+<circle class="series-2" cx="335.520266995352" cy="170" r="5" stroke="none"/>
+<text class="primary" x="335.520266995352" y="158" font-size="12" text-anchor="middle">−6.0%</text>
+</svg>

@@ -6,7 +6,20 @@ Flagsmith Experimentation: **"Checkout" (control) vs "Buy now"**, measured by
 self-hosted Flagsmith, 3,000 simulated shoppers per run, each one browsing the real pages
 over HTTP. The only difference between the runs is one line on the cart page.
 
+## Hypothesis
+
+> Saying **"Buy now"** instead of **"Checkout"** on the buy button makes more shoppers
+> click it and buy.
+
+- **Flag:** `buy_button`, a multivariate flag: `checkout` (control) or `buy_now`, 50/50.
+- **Primary metric:** `buy_click`, the button clicked. It fires early in a visit.
+- **Secondary metric:** `purchase`, an order placed.
+- **Events:** both are sent by the shop with `flagsmith.trackEvent()`. Exposures
+  are recorded by `getExperimentFlag()`.
+
 ## The result
+
+![Measured lift of "Buy now" on clicks in each run, with the 95% range, against the true effect](lift.svg)
 
 | | Shoppers Flagsmith counted | "Buy now": clicks | "Buy now": purchases | Chance to win (purchases) | Decision |
 |---|---|---|---|---|---|

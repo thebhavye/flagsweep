@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLICK_RATE, SHARE_RETURNING, sendShoppers, truth } from './shoppers.mjs';
-import { renderReport } from './report.mjs';
+import { renderChart, renderReport } from './report.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SHOP = path.resolve(HERE, '..');
@@ -206,6 +206,7 @@ const data = {
 const OUT = process.env.RESULTS_DIR ?? HERE; // set it for a trial run, to keep the published results
 writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(data, null, 2) + '\n');
 writeFileSync(path.join(OUT, 'RESULTS.md'), renderReport(data));
+writeFileSync(path.join(OUT, 'lift.svg'), renderChart(data));
 console.log(`\n${bold('What each experiment reported')} ${dim('(full results in examples/shop/experiment/results.json)')}`);
 for (const r of runs) {
   console.log(`\n   ${r.name} (experiment #${r.experimentId})`);

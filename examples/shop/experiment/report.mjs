@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Turns results.json (written by run.mjs) into the Markdown write-up:
 //
-//   node examples/shop/experiment/report.mjs > examples/shop/experiment/RESULTS.md
+//   node examples/shop/experiment/report.mjs > examples/shop/experiment/RESULTS.md   (also writes lift.svg)
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -28,6 +28,62 @@ export function metricResult(payload, metricId) {
   };
 }
 
+/**
+ * The result as a picture: each run's measured lift on clicks with Flagsmith's
+ * 95% range, against the true effect. Static SVG (it's shown as an image),
+ * light and dark from the same palette steps.
+ */
+export function renderChart(data) {
+  const click = data.metrics.buy_click;
+  const rows = data.runs.map((run, i) => ({ run, m: metricResult(run.results, click), color: i === 0 ? 'series-1' : 'series-2' }));
+  const truth = data.truth.lift;
+  const values = rows.flatMap((r) => [r.m.ciLow, r.m.ciHigh]).concat(truth, 0);
+  const step = 0.15;
+  const lo = Math.floor((Math.min(...values) - 0.02) / step) * step;
+  const hi = Math.ceil((Math.max(...values) + 0.02) / step) * step;
+  const W = 720, left = 210, right = 40, top = 74, rowH = 64;
+  const H = top + rows.length * rowH + 44;
+  const x = (v) => left + ((v - lo) / (hi - lo)) * (W - left - right);
+  const signedPct = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}%`;
+  const ticks = [];
+  for (let v = lo; v <= hi + 1e-9; v += step) ticks.push(Math.round(v * 100) / 100);
+  const seen = (tally) => Object.values(tally).flatMap((v) => Object.values(v)).reduce((n, t) => n + t.saw, 0);
+  const out = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="Measured lift of Buy now on clicks: run 1 ${signedPct(rows[0].m.lift)}, run 2 ${signedPct(rows[1].m.lift)}, true effect ${signedPct(truth)}">`,
+    '<style>',
+    '  .surface { fill: #fcfcfb; } .primary { fill: #0b0b0b; } .secondary { fill: #52514e; }',
+    '  .grid { stroke: #e4e3df; } .zero { stroke: #b9b8b2; } .truth { stroke: #52514e; }',
+    '  .series-1 { stroke: #2a78d6; fill: #2a78d6; } .series-2 { stroke: #eb6834; fill: #eb6834; } .ring { stroke: #fcfcfb; }',
+    '  @media (prefers-color-scheme: dark) {',
+    '    .surface { fill: #1a1a19; } .primary { fill: #f0efec; } .secondary { fill: #c3c2b7; }',
+    '    .grid { stroke: #2e2e2c; } .zero { stroke: #5a5955; } .truth { stroke: #c3c2b7; }',
+    '    .series-1 { stroke: #3987e5; fill: #3987e5; } .series-2 { stroke: #d95926; fill: #d95926; } .ring { stroke: #1a1a19; }',
+    '  }',
+    '</style>',
+    `<rect class="surface" width="${W}" height="${H}" rx="12"/>`,
+    `<text class="primary" x="24" y="32" font-size="16" font-weight="600">Measured lift of “Buy now” on clicks, with Flagsmith’s 95% range</text>`,
+    // Legend: identity is also carried by the row labels.
+    ...rows.map((r, i) => `<circle class="${r.color}" cx="${24 + i * 210}" cy="54" r="5"/><text class="secondary" x="${34 + i * 210}" y="58" font-size="12">${r.run.label.replace(/^Run \d: (\w)/, (_, c) => c.toUpperCase())}</text>`),
+  ];
+  for (const v of ticks) {
+    out.push(`<line class="${Math.abs(v) < 1e-9 ? 'zero' : 'grid'}" x1="${x(v)}" x2="${x(v)}" y1="${top - 6}" y2="${top + rows.length * rowH}" stroke-width="1"/>`);
+    out.push(`<text class="secondary" x="${x(v)}" y="${top + rows.length * rowH + 18}" font-size="11" text-anchor="middle">${v === 0 ? '0' : `${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}%`}</text>`);
+  }
+  out.push(`<line class="truth" x1="${x(truth)}" x2="${x(truth)}" y1="${top - 10}" y2="${top + rows.length * rowH}" stroke-width="2" stroke-dasharray="5 4"/>`);
+  out.push(`<text class="secondary" x="${x(truth) - 6}" y="${top + rows.length * rowH + 36}" font-size="11" text-anchor="end">true effect ${signedPct(truth)}</text>`);
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + rowH / 2;
+    out.push(`<text class="primary" x="24" y="${y - 2}" font-size="13" font-weight="600">${r.run.label}</text>`);
+    out.push(`<text class="secondary" x="24" y="${y + 15}" font-size="11">Flagsmith counted ${r.m.counted.toLocaleString('en')} of ${seen(r.run.tally).toLocaleString('en')}</text>`);
+    out.push(`<line class="${r.color}" x1="${x(r.m.ciLow)}" x2="${x(r.m.ciHigh)}" y1="${y}" y2="${y}" stroke-width="2" stroke-linecap="round"/>`);
+    out.push(`<circle class="surface" cx="${x(r.m.lift)}" cy="${y}" r="7"/>`);
+    out.push(`<circle class="${r.color}" cx="${x(r.m.lift)}" cy="${y}" r="5" stroke="none"/>`);
+    out.push(`<text class="primary" x="${x(r.m.lift)}" y="${y - 12}" font-size="12" text-anchor="middle">${signedPct(r.m.lift)}</text>`);
+  });
+  out.push('</svg>');
+  return out.join('\n') + '\n';
+}
+
 export function renderReport(data) {
   const { truth, runs, metrics, shoppersPerRun, exposureFindings } = data;
   const click = metrics.buy_click;
@@ -42,7 +98,20 @@ export function renderReport(data) {
     `self-hosted Flagsmith, ${shoppersPerRun.toLocaleString('en')} simulated shoppers per run, each one browsing the real pages`,
     'over HTTP. The only difference between the runs is one line on the cart page.',
     '',
+    '## Hypothesis',
+    '',
+    '> Saying **"Buy now"** instead of **"Checkout"** on the buy button makes more shoppers',
+    '> click it and buy.',
+    '',
+    '- **Flag:** `buy_button`, a multivariate flag: `checkout` (control) or `buy_now`, 50/50.',
+    '- **Primary metric:** `buy_click`, the button clicked. It fires early in a visit.',
+    '- **Secondary metric:** `purchase`, an order placed.',
+    '- **Events:** both are sent by the shop with `flagsmith.trackEvent()`. Exposures',
+    '  are recorded by `getExperimentFlag()`.',
+    '',
     '## The result',
+    '',
+    '![Measured lift of "Buy now" on clicks in each run, with the 95% range, against the true effect](lift.svg)',
     '',
     '| | Shoppers Flagsmith counted | "Buy now": clicks | "Buy now": purchases | Chance to win (purchases) | Decision |',
     '|---|---|---|---|---|---|',
@@ -135,5 +204,7 @@ export function renderReport(data) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const file = path.join(path.dirname(fileURLToPath(import.meta.url)), 'results.json');
-  process.stdout.write(renderReport(JSON.parse(readFileSync(file, 'utf8'))));
+  const data = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(path.join(path.dirname(file), 'lift.svg'), renderChart(data));
+  process.stdout.write(renderReport(data));
 }
