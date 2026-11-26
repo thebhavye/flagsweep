@@ -31,6 +31,9 @@ async function main() {
       extensionTestsEnv: { ...process.env, FLAGSWEEP_VIEW_OUT: out },
     });
     console.log(fs.readFileSync(out, 'utf8'));
+  } catch (error) {
+    if (fs.existsSync(out)) console.log(fs.readFileSync(out, 'utf8'));
+    throw error;
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
     fs.rmSync(profile, { recursive: true, force: true });

@@ -9,7 +9,18 @@ const path = require('node:path');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function run() {
-  const folder = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  try {
+    await record();
+  } catch (error) {
+    fs.writeFileSync(process.env.FLAGSWEEP_VIEW_OUT, JSON.stringify({ error: String(error && error.stack || error) }, null, 2));
+    throw error;
+  }
+}
+
+async function record() {
+  const folders = vscode.workspace.workspaceFolders;
+  if (!folders || folders.length === 0) throw new Error('VS Code opened no workspace folder.');
+  const folder = folders[0].uri.fsPath;
   const ours = () => vscode.languages.getDiagnostics().flatMap(([uri, list]) => list.filter((d) => d.source === 'flagsweep').map((d) => ({
     file: path.relative(folder, uri.fsPath).replace(/\\/g, '/'),
     line: d.range.start.line + 1,
