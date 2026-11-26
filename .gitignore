@@ -1,0 +1,12 @@
+*.log
+.env
+demo-workspace/
+dist/
+examples/traffic/node_modules/
+flagsmith.env
+infra/demo*.env
+node_modules/
+__pycache__/
+*.pyc
+examples/shop/node_modules/
+.claude/
