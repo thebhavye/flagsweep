@@ -32,6 +32,7 @@ import { explain, type Verdict } from '../guard/evaluate.js';
 import { fetchFlagState, previewChange } from '../guard/preview.js';
 import { scanAll, uniqueLabels } from '../scan/index.js';
 import { applyExperiment, planExperiment, renderExperimentPlan, type ExperimentPlanDetails, type ExperimentRequest } from '../experiment/plan.js';
+import { applyRollout, planRollout, renderRolloutPlan, type RolloutPlan } from '../rollout/plan.js';
 
 /** What must not change between planning an experiment and applying it. */
 function experimentFingerprint(plan: ExperimentPlanDetails): string {
@@ -51,7 +52,8 @@ export interface McpOptions {
 type Plan =
   | { kind: 'value'; id: string; created: number; flag: string; environment: Environment; from: { enabled: boolean; value: FeatureStateValue }; to: { enabled: boolean; value: FeatureStateValue }; stateId: number }
   | { kind: 'clean'; id: string; created: number; flag: string; state: ResolvedState; changes: PlannedChange[] }
-  | { kind: 'experiment'; id: string; created: number; flag: string; request: ExperimentRequest; fingerprint: string; summary: string };
+  | { kind: 'experiment'; id: string; created: number; flag: string; request: ExperimentRequest; fingerprint: string; summary: string }
+  | { kind: 'rollout'; id: string; created: number; flag: string; environment: string; percent: number; fingerprint: string };
 
 interface ValuePreview {
   verdict: Verdict;
@@ -289,6 +291,24 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
     return text(`${summary}\n\nPlan ${id}. Show this to the person; apply_experiment creates and starts it after they approve.`);
   });
 
+  const rolloutFingerprint = (plan: RolloutPlan) => JSON.stringify([plan.current.percent, plan.current.defaultOn, plan.current.feature?.id ?? null, plan.current.segment?.id ?? null, plan.current.overrideInEnvironment, plan.problems]);
+
+  server.registerTool('plan_rollout', {
+    title: 'Plan one step of a gradual rollout',
+    description: 'Roll a flag out to a percentage of users in one environment, one step at a time (for example 5, 25, 50, then 100), or back to 0 to roll back. Checks the code reads the flag and that turning it on breaks no read. Creates the flag if needed. Returns a plan id for apply_rollout. Typical use: after putting a new feature behind a flag in the code. Changes nothing.',
+    inputSchema: { flag: z.string(), environment: z.string(), percent: z.number().min(0).max(100).describe('Share of users who get the flag on after this step; 0 rolls back, 100 finishes') },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async ({ flag, environment, percent }) => {
+    const plan = await planRollout({ flag, environment, percent }, { client: client(), projectId: project(), scan: scanCode() });
+    if ('error' in plan) return refusal(plan.error);
+    const summary = renderRolloutPlan(plan);
+    if (plan.problems.length > 0) return refusal(`${summary}\n\nNo plan.`);
+    const fingerprint = rolloutFingerprint(plan);
+    const id = `rollout-${hash(JSON.stringify([flag, environment, plan.target, fingerprint]))}`;
+    store({ kind: 'rollout', id, created: Date.now(), flag, environment, percent: plan.target, fingerprint });
+    return text(`${summary}\n\nPlan ${id}. Show this to the person; apply_rollout carries it out after they approve.`);
+  });
+
   // ---- changes, with approval -------------------------------------------------
 
   if (!options.readOnly) {
@@ -334,6 +354,29 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
       for (const change of plan.changes) writeFileSync(path.join(change.root, change.rel), change.after);
       plans.delete(plan.id);
       return text(`Updated ${plan.changes.length} file(s): ${plan.changes.map((c) => c.file).join(', ')}. Nothing is committed. Next: review and commit, then run flagsweep scan --push, and once deployed, archive the flag.`);
+    });
+
+    server.registerTool('apply_rollout', {
+      title: 'Apply a planned rollout step',
+      description: 'Carry out exactly the rollout step a plan from plan_rollout describes, after the person approves. Refuses if the flag or the code changed since the plan was made.',
+      inputSchema: { plan_id: z.string() },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+    }, async ({ plan_id }) => {
+      const plan = take(plan_id);
+      if (!plan || plan.kind !== 'rollout') return refusal(`No current rollout plan "${plan_id}". Plans last ${Math.round(ttl / 60_000)} minutes, inside this running MCP server. Call plan_rollout again.`);
+      const decision = await approve(plan.percent === 0
+        ? `Roll back ${plan.flag} in ${plan.environment}: off for everyone?`
+        : `Roll ${plan.flag} out to ${plan.percent}% of users in ${plan.environment}?`);
+      if (decision === 'declined') return refusal('The person declined. Nothing was changed.');
+      if (decision === 'unanswered') return refusal('No one answered the approval prompt: it was dismissed, or the client could not show it (a headless or non-interactive run cannot). Nothing was changed. The plan is still valid; ask the person to approve it in an interactive session.');
+      const now = await planRollout({ flag: plan.flag, environment: plan.environment, percent: plan.percent }, { client: client(), projectId: project(), scan: scanCode() });
+      if ('error' in now || rolloutFingerprint(now) !== plan.fingerprint) {
+        plans.delete(plan.id);
+        return refusal('The flag or the code changed since the plan was made. Nothing was changed; call plan_rollout again.');
+      }
+      const percent = await applyRollout(now, client(), project());
+      plans.delete(plan.id);
+      return text(`Done: ${plan.flag} is on for ${percent}% of users in ${plan.environment}.${percent > 0 && percent < 100 ? ' Watch it, then plan the next step; plan 0% to roll back.' : ''}${decision === 'unsupported' ? ' (Approved through the client\'s tool permission prompt.)' : ' (Approved by the person.)'}`);
     });
 
     server.registerTool('apply_experiment', {

@@ -127,6 +127,28 @@ export interface FeatureState {
   deleted_at: string | null;
 }
 
+export interface SegmentCondition {
+  operator: string;
+  /** `$.identity.key` for a percentage split (Flagsmith requires one). */
+  property: string;
+  value: string;
+}
+
+export interface SegmentRule {
+  type: 'ALL' | 'ANY' | 'NONE';
+  rules?: SegmentRule[];
+  conditions?: SegmentCondition[];
+}
+
+export interface Segment {
+  id: number;
+  name: string;
+  description?: string;
+  /** Set for a feature-specific segment. */
+  feature?: number | null;
+  rules: SegmentRule[];
+}
+
 export interface Tag {
   id: number;
   uuid: string;

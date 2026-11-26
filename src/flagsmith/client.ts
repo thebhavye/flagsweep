@@ -8,6 +8,7 @@ import type {
   FeatureState,
   FeatureStateValue,
   MultivariateOption,
+  Segment,
   Paginated,
   Project,
   Tag,
@@ -92,7 +93,7 @@ export class FlagsmithClient {
     return this.paginate<Feature>(`/projects/${projectId}/features/`, query);
   }
 
-  createFeature(projectId: number, feature: { name: string; default_enabled: boolean; initial_value: string; description?: string | null }): Promise<Feature> {
+  createFeature(projectId: number, feature: { name: string; default_enabled: boolean; initial_value?: string; description?: string | null }): Promise<Feature> {
     return this.request<Feature>('POST', `/projects/${projectId}/features/`, feature);
   }
 
@@ -169,6 +170,37 @@ export class FlagsmithClient {
 
   listSegments(projectId: number): Promise<{ id: number; name: string }[]> {
     return this.paginate<{ id: number; name: string }>(`/projects/${projectId}/segments/`);
+  }
+
+  /** Segments including feature-specific ones, with their rules. */
+  listSegmentsWithRules(projectId: number): Promise<Segment[]> {
+    return this.paginate<Segment>(`/projects/${projectId}/segments/`, { include_feature_specific: true });
+  }
+
+  createSegment(projectId: number, segment: Omit<Segment, 'id'>): Promise<Segment> {
+    return this.request<Segment>('POST', `/projects/${projectId}/segments/`, { ...segment, project: projectId });
+  }
+
+  updateSegment(projectId: number, id: number, segment: Omit<Segment, 'id'>): Promise<Segment> {
+    return this.request<Segment>('PUT', `/projects/${projectId}/segments/${id}/`, { ...segment, project: projectId });
+  }
+
+  deleteSegment(projectId: number, id: number): Promise<unknown> {
+    return this.request('DELETE', `/projects/${projectId}/segments/${id}/`);
+  }
+
+  /** Segment overrides of one feature in one environment: which segment each serves. */
+  listFeatureSegments(environmentId: number, featureId: number): Promise<{ id: number; segment: number; priority: number | null }[]> {
+    return this.paginate('/features/feature-segments/', { environment: environmentId, feature: featureId });
+  }
+
+  /** Serve `enabled` to a segment in an environment: the segment override, in one call. */
+  createSegmentOverride(environmentKey: string, featureId: number, segmentId: number, enabled: boolean): Promise<FeatureState> {
+    return this.request<FeatureState>('POST', `/environments/${encodeURIComponent(environmentKey)}/features/${featureId}/create-segment-override/`, {
+      feature_segment: { segment: segmentId },
+      enabled,
+      feature_state_value: { type: 'unicode', string_value: '' },
+    });
   }
 
   /** The segment a segment override's `feature_segment` points at. */

@@ -417,6 +417,35 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- rollout -----------------------------------------------------------------
+
+withConnection(program.command('rollout'))
+  .description('Gradual rollout, one step at a time: turn a flag on for a percentage of users (0 rolls back, 100 finishes). Checked against the code first; asks before changing anything.')
+  .argument('<flag>', 'flag name')
+  .argument('<percent>', 'share of users who get it on after this step', parseInteger)
+  .argument('[roots...]', 'repository roots', ['.'])
+  .requiredOption('--env <name>', 'environment')
+  .option('--yes', 'do not ask before applying')
+  .action(async (flag: string, percent: number, roots: string[], opts) => {
+    const { applyRollout, planRollout, renderRolloutPlan } = await import('./rollout/plan.js');
+    const config = configFrom(roots, opts);
+    const client = clientFor(config);
+    const projectId = requireProject(config);
+    const plan = await planRollout({ flag, environment: opts.env, percent }, { client, projectId, scan: scanAll(config.roots, { exclude: config.exclude }) });
+    if ('error' in plan) throw new Error(plan.error);
+    console.log(renderRolloutPlan(plan));
+    if (plan.problems.length > 0) {
+      process.exitCode = 1;
+      return;
+    }
+    if (!(await confirm(`\nApply?`, opts.yes))) {
+      console.log('Nothing changed.');
+      return;
+    }
+    const now = await applyRollout(plan, client, projectId);
+    console.log(pc.green(`Done: ${flag} is on for ${now}% of users in ${plan.current.environment.name}.`));
+  });
+
 // ---- dash --------------------------------------------------------------------
 
 withAuditOptions(withConnection(program.command('dash')))
