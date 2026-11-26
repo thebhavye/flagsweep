@@ -425,6 +425,19 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- panel -------------------------------------------------------------------
+
+withAuditOptions(withConnection(program.command('panel')))
+  .description('A web page for flipping flags without code: every flag across environments, with what the code makes of it. Each change is checked against the code, then saved only when you confirm.')
+  .argument('[roots...]', 'repository roots', ['.'])
+  .option('--port <port>', 'port on 127.0.0.1', parseInteger, 4400)
+  .action(async (roots: string[], opts) => {
+    const { startPanel } = await import('./panel/index.js');
+    const config = configFrom(roots, opts);
+    const panel = await startPanel({ config, client: clientFor(config), projectId: requireProject(config), port: opts.port });
+    console.log(`Flagsweep panel on ${pc.bold(panel.url)} (this machine only). Ctrl+C to stop.`);
+  });
+
 // ---- init --------------------------------------------------------------------
 
 withConnection(program.command('init'))

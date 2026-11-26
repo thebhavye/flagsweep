@@ -40,6 +40,8 @@ is refused.
 | `flagsweep check discount_percent 12.5 --env Production` | Would this value break the code? Run it before you save. |
 | `flagsweep guard --revert` | Listens to Flagsmith's webhooks. A change that breaks the code is explained and rolled back. |
 | `flagsweep dash` | Terminal dashboard: every flag across environments. Toggle or edit; each change is checked against the code before you confirm. |
+| `flagsweep panel` | The same in a web page, for people who'd rather not use a terminal: flip flags or edit values, each change checked against the code before you confirm. Local only. |
+| `flagsweep init my-app` | Starter: an Express app with Flagsmith wired in, with helpers that record experiment exposures, example flags (`--create-flags` adds them to Flagsmith), the CI checks and MCP config. |
 | `flagsweep user <id> --env Production` | What one user gets, why (default, segment, override, experiment), and what each read does with it. |
 | `flagsweep rollout <flag> 5 --env Production` | Gradual rollout, one step at a time: 5 → 25 → 50 → 100, `0` rolls back. |
 | `flagsweep review --base main` | PR review: risky changes (money, sign-in, deleting data, outside services) shipping without a flag, with the flagged version written for you: new code behind a new flag, old code as the fallback. `--write` applies it. |
@@ -135,7 +137,7 @@ suggested 12 or 13.
 ## Development
 
 ```sh
-npm test              # 275 unit tests
+npm test              # 283 unit tests
 npm run test:e2e      # 12 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```
