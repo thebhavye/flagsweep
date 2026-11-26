@@ -1,0 +1,74 @@
+# Self-hosted Flagsmith for local development and the flagsweep demo.
+# Based on https://github.com/Flagsmith/flagsmith/blob/main/docker-compose.yml
+# Local-only secrets: never reuse these values outside a dev machine.
+x-flagsmith-env: &flagsmith-env
+  DATABASE_URL: postgresql://postgres:password@postgres:5432/flagsmith
+  USE_POSTGRES_FOR_ANALYTICS: 'true'
+  ENVIRONMENT: production
+  DJANGO_ALLOWED_HOSTS: '*'
+  FLAGSMITH_DOMAIN: localhost:${FLAGSMITH_PORT:-8000}
+  DJANGO_SECRET_KEY: local-dev-secret
+  WAREHOUSE_CREDENTIALS_SECRET: local-dev-secret
+  TASK_RUN_METHOD: TASK_PROCESSOR
+  PROMETHEUS_ENABLED: 'true'
+  EXPERIMENTATION_ENABLED: 'true'
+  # Lets Flagsmith send webhooks to `flagsweep guard` running on this machine.
+  # Flagsmith rejects private addresses by default (SSRF protection); this
+  # allows only the Docker host. Local development only.
+  SSRF_ALLOWED_HOSTS: host.docker.internal
+
+volumes:
+  pgdata:
+
+services:
+  postgres:
+    image: postgres:15.5-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: flagsmith
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -d flagsmith -U postgres']
+      interval: 2s
+      timeout: 2s
+      retries: 20
+      start_period: 20s
+
+  migrate-db:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    command: [migrate]
+    environment:
+      <<: *flagsmith-env
+    healthcheck:
+      disable: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  flagsmith:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    restart: unless-stopped
+    command: [serve]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      <<: *flagsmith-env
+    ports:
+      - ${FLAGSMITH_PORT:-8000}:8000
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully
+
+  flagsmith-task-processor:
+    image: docker.flagsmith.com/flagsmith/flagsmith:latest
+    restart: unless-stopped
+    command: [run-task-processor]
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      <<: *flagsmith-env
+    depends_on:
+      migrate-db:
+        condition: service_completed_successfully

@@ -1,0 +1,12 @@
+{
+  "name": "flagsweep-demo-traffic",
+  "private": true,
+  "type": "module",
+  "description": "Simulated shoppers for the Flagsweep demo experiment, using the official Flagsmith Node SDK.",
+  "scripts": {
+    "start": "node simulate.mjs"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "^9.4.0"
+  }
+}
