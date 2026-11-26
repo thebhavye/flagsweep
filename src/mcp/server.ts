@@ -193,6 +193,21 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
     return text(checks.map((c) => `${mark[c.status]} ${c.name}: ${c.detail}${c.fix ? `\n    → ${c.fix}` : ''}`).join('\n'));
   });
 
+  server.registerTool('explain_user', {
+    title: 'Which flags a user sees, and why',
+    description: 'For one user (identity): every flag the code reads, the value they get, why (environment default, segment override, identity override, experiment variant, percentage split), and what each read in the code does with that value, including reads that silently fall back to a default or miss an experiment exposure. Use it for "why does this customer see X?". Changes nothing.',
+    inputSchema: {
+      identifier: z.string().describe('The identity, as the SDK identifies the user'),
+      environment: z.string(),
+      traits: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).optional().describe('Traits to evaluate with; segments match on them'),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async ({ identifier, environment, traits }) => {
+    const { explainUser, renderUser } = await import('../user/explain.js');
+    const result = await explainUser({ client: client(), projectId: project(), environment, identifier, traits, scan: scanCode() });
+    return 'error' in result ? refusal(result.error) : text(renderUser(result));
+  });
+
   // ---- plans ----------------------------------------------------------------
 
   server.registerTool('plan_value_change', {

@@ -206,6 +206,27 @@ export class FlagsmithClient {
     return this.request<Experiment>('POST', `/environments/${encodeURIComponent(environmentKey)}/experiments/`, experiment);
   }
 
+  /**
+   * The flags an SDK gets for an identity, from the SDK API (authenticated by
+   * the environment key, not the management key). `transient` evaluates
+   * without storing the identity or its traits.
+   */
+  async identityFlags(environmentKey: string, identifier: string, traits: Record<string, string | number | boolean> = {}): Promise<{ feature: { id: number; name: string }; enabled: boolean; feature_state_value: FeatureStateValue }[]> {
+    const response = await this.fetchImpl(`${this.apiUrl}/identities/`, {
+      method: 'POST',
+      headers: { 'X-Environment-Key': environmentKey, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier, transient: true, traits: Object.entries(traits).map(([trait_key, trait_value]) => ({ trait_key, trait_value })) }),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new FlagsmithApiError('POST', '/identities/', response.status, text);
+    return (JSON.parse(text) as { flags: { feature: { id: number; name: string }; enabled: boolean; feature_state_value: FeatureStateValue }[] }).flags;
+  }
+
+  /** Identities in an environment whose identifier matches. */
+  findIdentities(environmentKey: string, identifier: string): Promise<{ id: number; identifier: string }[]> {
+    return this.paginate(`/environments/${encodeURIComponent(environmentKey)}/identities/`, { q: identifier });
+  }
+
   /** One experiment, with `experiment_rollout`, which the list leaves out. */
   getExperiment(environmentKey: string, experimentId: number): Promise<Experiment> {
     return this.request<Experiment>('GET', `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/`);

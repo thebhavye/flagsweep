@@ -417,6 +417,28 @@ program.command('mcp-config')
     if (client === 'claude') console.log(`Then run ${pc.bold('claude')} in ${path.relative(process.cwd(), dir) || 'this folder'} and approve the flagsweep server when asked.`);
   });
 
+// ---- user --------------------------------------------------------------------
+
+withConnection(program.command('user'))
+  .description('Which flags one user gets, why (default, segment, override, experiment), and what every read in the code does with each value.')
+  .argument('<identifier>', 'the identity, as your SDK identifies the user')
+  .argument('[roots...]', 'repository roots', ['.'])
+  .requiredOption('--env <name>', 'environment')
+  .option('--trait <key=value...>', 'traits to evaluate with (segments match on them)')
+  .action(async (identifier: string, roots: string[], opts) => {
+    const { explainUser, renderUser } = await import('./user/explain.js');
+    const config = configFrom(roots, opts);
+    const traits = Object.fromEntries(((opts.trait as string[] | undefined) ?? []).map((t) => {
+      const [key, ...rest] = t.split('=');
+      const raw = rest.join('=');
+      return [key!, raw === 'true' ? true : raw === 'false' ? false : /^-?\d+(\.\d+)?$/.test(raw) ? Number(raw) : raw];
+    }));
+    const result = await explainUser({ client: clientFor(config), projectId: requireProject(config), environment: opts.env, identifier, traits, scan: scanAll(config.roots, { exclude: config.exclude }) });
+    if ('error' in result) throw new Error(result.error);
+    console.log(renderUser(result));
+    if (result.read.some((f) => f.reads.some((r) => !r.ok))) process.exitCode = 1;
+  });
+
 // ---- sweep -------------------------------------------------------------------
 
 withAuditOptions(withConnection(program.command('sweep')))
