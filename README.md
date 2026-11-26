@@ -70,6 +70,15 @@ Connection: `FLAGSMITH_API_URL`, `FLAGSMITH_API_KEY` (organisation key) and
 - **Finished flags:** the same value for everyone and unchanged, or an experiment
   with a clear winner.
 
+## On real code
+
+Run on Flagsmith's own frontend (`github.com/Flagsmith/flagsmith`), Flagsweep
+found **114 flag reads of 48 flags** in 7.5 s. Only 22 are direct SDK calls; the
+rest go through the app's own helpers, and it found all four of them
+automatically. One command wrote the diff that removes a flag: four reads across
+two files. Details and how to reproduce:
+[docs/REAL-WORLD.md](docs/REAL-WORLD.md).
+
 ## An A/B test that picked the wrong winner
 
 [`examples/shop`](examples/shop) is a small shop testing "Checkout" vs "Buy
