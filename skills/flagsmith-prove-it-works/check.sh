@@ -9,8 +9,9 @@ flag=$1; event=$2
 records='getExperimentFlag|useExperiment|get_experiment_flag|trackExposureEvent|track_exposure_event|FlagsmithExposureHook'
 silent='getValue|getFeatureValue|hasFeature|isFeatureEnabled|get_feature_value|is_feature_enabled|get[A-Z][a-z]*Value|get_[a-z]+_value|use[A-Z][A-Za-z]*Flag[A-Za-z]*'
 set -f   # $skip is split into pathspecs, never expanded as globs
-skip=':!*.md :!*.json :!*.lock :!*node_modules/* :!dist/* :!vendor/* :!*test*'
-hooked=$(git grep -lE 'FlagsmithExposureHook' -- $skip 2>/dev/null | head -1)
+skip=':!*.md :!*.json :!*.lock :!*node_modules/* :!dist/* :!vendor/* :!*test* :!.claude/* :!*.sh'
+# The hook counts only where it's attached to a client, not where it's merely named.
+hooked=$(git grep -lE '(addHooks?|hooks)\b.*FlagsmithExposureHook|new FlagsmithExposureHook' -- $skip 2>/dev/null | head -1)
 
 fix=0
 echo "reads of $flag:"
