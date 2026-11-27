@@ -53,9 +53,40 @@ is refused.
 | [VS Code extension](vscode) | Live values above every flag read; broken reads underlined. |
 | [GitHub Action](action.yml) | Comments on pull requests with the audit and the review; with `mode: sweep`, opens a PR that removes finished flags. |
 
-Connection: `FLAGSMITH_API_URL`, `FLAGSMITH_API_KEY` (organisation key) and
-`FLAGSMITH_PROJECT_ID`. Several repositories can be checked as one code base:
-`flagsweep audit ./web ./api`.
+## Setup on your project
+
+```sh
+git clone https://github.com/thebhavye/flagsweep && cd flagsweep
+npm install && npm run build && npm link      # puts `flagsweep` on your PATH
+
+export FLAGSMITH_API_URL=https://flagsmith.example.com/api/v1   # self-hosted, or https://api.flagsmith.com/api/v1
+export FLAGSMITH_API_KEY=...                                    # an organisation API key
+export FLAGSMITH_PROJECT_ID=12
+
+flagsweep doctor /path/to/your/app      # checks the connection, the code and the webhooks
+flagsweep audit /path/to/your/app       # every flag, and where the code and Flagsmith disagree
+```
+
+Several repositories can be checked as one code base: `flagsweep audit ./web ./api`.
+For CI, add the [GitHub Action](examples/github/flagsweep.yml). For an AI
+assistant, run `flagsweep mcp-config . --write`. For the guard on a self-hosted
+Flagsmith, set `SSRF_ALLOWED_HOSTS` so Flagsmith may call it; `doctor --webhook-url`
+tells you what to set.
+
+## How it uses Flagsmith
+
+| Flagsmith | What Flagsweep does with it |
+|---|---|
+| **Management API**: projects, environments, features, feature states, segment and identity overrides | Reads what every environment serves, and compares it with every read in the code |
+| **Experimentation**: experiments, metrics, results, rollouts | Plans experiments that will measure correctly, reads results, ships winners, and detects rollouts left live |
+| **Webhooks** (`FLAG_UPDATED`, signed) | The guard checks every saved change against the code and rolls back breaking ones |
+| **SDK API** (transient identities) | Explains what one user gets, and verifies a rollout on real evaluations |
+| **Segments** (percentage split) | Gradual rollouts: 5 → 25 → 50 → 100, and rollback |
+| **Flag analytics** (evaluation counts) | Evidence that a flag is still used before archiving it |
+| **Code references**, **tags**, **descriptions** | Shows Flagsmith where each flag is read, tags stale flags, and writes what the code needs into each flag's description |
+| **Official SDKs** (Node, browser, React, Python, OpenFeature providers) | Models how each one reads a value. The differences were measured against the real providers. |
+| **Official MCP server** and **CLI** | The gate checks the official server's changes; the agent skill runs on the CLI |
+| **Self-hosted Flagsmith** (Docker Compose) | Everything here runs against it; `npm run demo` starts one |
 
 ## What it catches
 
