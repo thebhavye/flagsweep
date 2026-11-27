@@ -31,14 +31,15 @@ is the host alone: `--sdk-api-url https://host`.
 ## 1. Will the code measure it? (read-only)
 
 Flagsmith counts a user in an experiment only after an **exposure** event, and
-counts only conversions after it. Find every read of the flag:
+counts only conversions after it. One call checks every read of the flag and the
+conversion event:
 
 ```sh
-git grep -n -C2 -E "['\"]<flag>['\"]"     # the context lines show which call reads it
+sh .claude/skills/flagsmith-prove-it-works/check.sh <flag> <event>   # path to this skill's folder
 ```
 
-For each read that shows the variant to a user, check that it records an
-exposure (full table: [reference.md](reference.md)):
+Fix each `FIX` line, open a `?` line only if it shows the variant to a user, and
+rerun until it says `verdict: ready`. What counts (full table: [reference.md](reference.md)):
 
 - **Records one:** `getExperimentFlag()` (Node, browser), `useExperiment()`
   (React), `get_experiment_flag()` (Python), `trackExposureEvent()`, or an
@@ -49,12 +50,6 @@ exposure (full table: [reference.md](reference.md)):
 **A read that doesn't record one leaves everyone who sees the variant there out of
 the results, and can make a loser look like a winner.** Change it to the recording
 call before going on.
-
-Then the conversion event, and the values the code compares with:
-
-```sh
-git grep -nE "(trackEvent|track_event)\(\s*['\"]<event>['\"]"   # must exist; add it where the conversion happens
-```
 
 Each variant's value must be one the code handles (`=== 'start_free'`); a value
 the code never checks gives its users the control. Code changes must be merged

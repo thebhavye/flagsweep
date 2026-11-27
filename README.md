@@ -48,7 +48,7 @@ is refused.
 | `flagsweep ship <flag> --env Production` | Ship an experiment's winner after you approve. It decides the winner from Flagsmith's results, refuses if the code doesn't record every exposure, sets it for everyone, and checks real evaluations. |
 | `flagsweep clean <flag>` / `sweep` | Remove finished flags from the code, keeping what users get today. Concluded experiments ship the winner. |
 | `flagsweep mcp` | The same, as tools for an AI assistant. Changes are plan → you approve → apply. |
-| `flagsweep gate --install` | Claude Code hook in front of Flagsmith's own MCP server: blocks a flag change that would break the code. |
+| `flagsweep gate --install` | Claude Code hook in front of Flagsmith's own MCP server and CLI: blocks a flag change that would break the code. |
 | `flagsweep doctor` | Checks the setup, including whether Flagsmith can reach the guard. |
 | [VS Code extension](vscode) | Live values above every flag read; broken reads underlined. |
 | [GitHub Action](action.yml) | Comments on pull requests with the audit and the review; with `mode: sweep`, opens a PR that removes finished flags. |
@@ -163,12 +163,17 @@ the code and blocks the ones that would break it. Tested live: an assistant sent
 `12.5` despite a warning in the flag's description; the hook stopped it and
 suggested 12 or 13.
 
+The same hook reads shell commands, so an agent using the Flagsmith CLI gets the
+same check: `flagsmith flag update discount_percent --value 12.5` is blocked with
+"12.5 isn't a whole number, so the CLI stores it as text" and the command that
+works (`--value 12`). Other shell commands hit a light entry that exits without loading the checker.
+
 ## Agent skill: prove it works
 
 [`skills/flagsmith-prove-it-works`](skills/flagsmith-prove-it-works) takes a
 coding agent through a whole experiment with the official Flagsmith CLI. It uses
-nothing from Flagsweep; it runs on the CLI, `git grep` and the CLI's `api`
-command:
+nothing from Flagsweep; it runs on the CLI, the CLI's `api` command and a
+bundled `check.sh` (one `git grep` pass over the code):
 1. Checks that the code records exposures and sends the conversion event, and
    fixes the code if not.
 2. Creates keyed variants, the metric and the experiment.
@@ -200,7 +205,7 @@ characters of output.
 ## Development
 
 ```sh
-npm test              # 286 unit tests
+npm test              # 291 unit tests
 npm run test:e2e      # 12 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```
