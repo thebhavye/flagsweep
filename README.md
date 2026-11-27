@@ -129,7 +129,15 @@ page.
 The cart page showed the button with `getFeatureValue()`, which records no
 exposure. Returning shoppers land on the cart, so the experiment never saw them,
 and it reported new shoppers' preference as everyone's. `flagsweep audit` flagged
-that line before the first shopper arrived. Full write-up:
+that line before the first shopper arrived.
+
+Flagsmith's own dashboard for the two runs:
+
+| Cart page as written: "rolling out buy_now" | Cart page fixed: "Control is the winner" |
+|---|---|
+| ![Run 1 in Flagsmith: 99% winner probability for buy_now, 1,772 users enrolled](docs/screenshots/flagsmith-run1-cart-as-written.jpg) | ![Run 2 in Flagsmith: control is the winner, 3,000 users enrolled](docs/screenshots/flagsmith-run2-cart-fixed.jpg) |
+
+Full write-up:
 [RESULTS.md](examples/shop/experiment/RESULTS.md). A third run with real visitors
 is live: [`go-live.ps1`](examples/shop/go-live.ps1).
 
