@@ -285,6 +285,11 @@ export class FlagsmithClient {
     return this.request<Experiment>('POST', `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/start/`);
   }
 
+  /** Ask Flagsmith to recalculate results (it allows one every 5 minutes; 429 otherwise). */
+  refreshExperimentResults(environmentKey: string, experimentId: number): Promise<unknown> {
+    return this.request('POST', `/environments/${encodeURIComponent(environmentKey)}/experiments/${experimentId}/results/refresh/`);
+  }
+
   async getExperimentResults(environmentKey: string, experimentId: number): Promise<ExperimentResults | null> {
     const body = await this.request<{ results: ExperimentResults | null }>(
       'GET',

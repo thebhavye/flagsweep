@@ -329,6 +329,17 @@ export function createFlagsweepServer(options: McpOptions): McpServer {
     return text(`${summary}\n\nPlan ${id}. Show this to the person; apply_rollout carries it out after they approve.`);
   });
 
+  server.registerTool('experiment_results', {
+    title: 'Explain an experiment',
+    description: "One page on an experiment on a flag: hypothesis, split, whether the numbers can be trusted (sample ratio mismatch, reads in the code that record no exposure), each variant's users, conversions, rate, lift, interval and chance to beat control, and the decision with the next step. Use it for \"how is the test doing?\" or \"is there a winner?\". Changes nothing.",
+    inputSchema: { flag: z.string(), environment: z.string(), experiment_id: z.number().int().optional().describe('Default: the running experiment, else the latest') },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async ({ flag, environment, experiment_id }) => {
+    const { buildReport, renderReport } = await import('../experiment/report.js');
+    const report = await buildReport({ flag, environment, experimentId: experiment_id, threshold: config.threshold }, { client: client(), projectId: project(), scan: scanCode() });
+    return 'error' in report ? refusal(report.error) : text(renderReport(report, config.threshold));
+  });
+
   server.registerTool('plan_ship_winner', {
     title: "Plan shipping an experiment's winner",
     description: "Decide a running experiment's winner from Flagsmith's results (95% chance to win, no sample ratio mismatch) and plan rolling it out to everyone. Refuses when there's no clear winner, or when a read in the code shows the variant without recording an exposure (the results would leave those users out). Returns a plan id for apply_ship_winner. Changes nothing.",

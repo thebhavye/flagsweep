@@ -455,6 +455,29 @@ withAuditOptions(withConnection(program.command('ship')))
     else process.exitCode = 1;
   });
 
+// ---- results -----------------------------------------------------------------
+
+withAuditOptions(withConnection(program.command('results')))
+  .description("Explain an experiment on one page: hypothesis, split, whether the numbers can be trusted (sample ratio, exposures in the code), each variant's users, conversions, lift and chance to win, and the decision. Changes nothing.")
+  .argument('<flag>', 'flag the experiment runs on')
+  .argument('[roots...]', 'repository roots', ['.'])
+  .requiredOption('--env <name>', 'environment')
+  .option('--experiment <id>', 'a specific experiment (default: the running one, else the latest)', (v) => Number(v))
+  .option('--out <file>', 'also write the report to this Markdown file')
+  .option('--refresh', 'ask Flagsmith to recalculate first (once every 5 minutes) and wait up to 2 minutes')
+  .action(async (flag: string, roots: string[], opts) => {
+    const { buildReport, renderReport } = await import('./experiment/report.js');
+    const config = configFrom(roots, opts);
+    const report = await buildReport({ flag, environment: opts.env, experimentId: opts.experiment, threshold: config.threshold, refresh: opts.refresh ? { timeoutMs: 120_000 } : undefined }, { client: clientFor(config), projectId: requireProject(config), scan: scanAll(config.roots, { exclude: config.exclude }) });
+    if ('error' in report) throw new Error(report.error);
+    const markdown = renderReport(report, config.threshold);
+    console.log(markdown);
+    if (opts.out) {
+      writeFileSync(opts.out, markdown);
+      console.log(pc.dim(`Written to ${opts.out}`));
+    }
+  });
+
 // ---- panel -------------------------------------------------------------------
 
 withAuditOptions(withConnection(program.command('panel')))

@@ -7,7 +7,9 @@ description: Run an A/B test on a Flagsmith flag end to end with the Flagsmith C
 
 Production changes happen at two points, each **after the person says yes**:
 starting the experiment (step 4) and shipping the winner (step 6). Everything
-else only reads.
+else only reads. If `.claude/settings.json` has no `flagsweep-gate` hook, offer
+once: `npx flagsweep gate --install` blocks any `flagsmith flag update` that would
+break code reading the flag, even one this skill didn't plan.
 
 Keep it small:
 - Every `flagsmith` call below uses `--jq` to fetch only what the next step needs.

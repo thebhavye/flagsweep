@@ -45,6 +45,7 @@ is refused.
 | `flagsweep user <id> --env Production` | What one user gets, why (default, segment, override, experiment), and what each read does with it. |
 | `flagsweep rollout <flag> 5 --env Production` | Gradual rollout, one step at a time: 5 → 25 → 50 → 100, `0` rolls back. |
 | `flagsweep review --base main` | PR review: risky changes (money, sign-in, deleting data, outside services) shipping without a flag, with the flagged version written for you: new code behind a new flag, old code as the fallback. `--write` applies it. |
+| `flagsweep results <flag> --env Production` | An experiment on one page: hypothesis, split, whether the numbers can be trusted (sample ratio, exposures in the code), each variant's users, conversions, lift and chance to win, and the decision. `--refresh` recalculates first, `--out` writes Markdown. |
 | `flagsweep ship <flag> --env Production` | Ship an experiment's winner after you approve. It decides the winner from Flagsmith's results, refuses if the code doesn't record every exposure, sets it for everyone, and checks real evaluations. |
 | `flagsweep clean <flag>` / `sweep` | Remove finished flags from the code, keeping what users get today. Concluded experiments ship the winner. |
 | `flagsweep mcp` | The same, as tools for an AI assistant. Changes are plan → you approve → apply. |
@@ -52,6 +53,8 @@ is refused.
 | `flagsweep doctor` | Checks the setup, including whether Flagsmith can reach the guard. |
 | [VS Code extension](vscode) | Live values above every flag read; broken reads underlined. |
 | [GitHub Action](action.yml) | Comments on pull requests with the audit and the review; with `mode: sweep`, opens a PR that removes finished flags. |
+
+How long these take on the demo, next to doing them by hand: [docs/time-saved.md](docs/time-saved.md).
 
 ## Setup on your project
 
@@ -151,7 +154,7 @@ handled, and every metric event must be sent.
 npx flagsweep mcp-config . --write    # writes .mcp.json; no keys in it
 ```
 
-The assistant can audit, explain a flag or a user, check a value, plan a value
+The assistant can audit, explain a flag, a user or an experiment's results, check a value, plan a value
 change, plan a cleanup, plan an experiment, or plan a rollout step. Each `apply_*`
 tool asks you first, through the client's approval prompt, which the model can't
 answer for you. Plans are re-checked against Flagsmith and the code before they
@@ -205,8 +208,8 @@ characters of output.
 ## Development
 
 ```sh
-npm test              # 291 unit tests
-npm run test:e2e      # 12 end-to-end tests against a Flagsmith in Docker
+npm test              # 296 unit tests
+npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```
 

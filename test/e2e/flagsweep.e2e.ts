@@ -210,3 +210,87 @@ describe('guard', () => {
     }
   });
 });
+
+/** The gate's hook entry, as Claude Code runs it: the tool call on stdin, a decision (or nothing) on stdout. */
+function hook(event: unknown, root: string): Promise<{ code: number; stdout: string }> {
+  return new Promise((resolve) => {
+    const child = execFile('node', [path.join(ROOT, 'dist', 'gate', 'hook.js'), root], { env }, (error, stdout) => {
+      resolve({ code: error ? Number((error as { code?: number }).code ?? 1) : 0, stdout });
+    });
+    child.stdin!.end(JSON.stringify(event));
+  });
+}
+
+describe('gate', () => {
+  it('blocks a breaking `flagsmith flag update` from an agent, and lets a safe one and other commands through', async () => {
+    const root = shop();
+    const bash = (command: string) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+    const bad = await hook(bash(`export FLAGSMITH_ENVIRONMENT=${production.api_key}; flagsmith flag update discount_percent --value 12.5 --yes`), root);
+    const decision = JSON.parse(bad.stdout).hookSpecificOutput;
+    expect(decision.permissionDecision).toBe('deny');
+    expect(decision.permissionDecisionReason).toContain("12.5 isn't a whole number, so the CLI stores it as text.");
+    expect(decision.permissionDecisionReason).toContain('flagsmith flag update discount_percent --value 12');
+    expect((await hook(bash(`flagsmith flag update discount_percent --value 13 -e ${production.api_key}`), root)).stdout).toBe('');
+    expect((await hook(bash('git status && ls'), root)).stdout).toBe('');
+    // Nothing reached Flagsmith: the hook only decides.
+    expect((await productionState('discount_percent')).feature_state_value).toMatchObject({ integer_value: 10 });
+  });
+
+  it("blocks the same change sent through Flagsmith's own MCP server", async () => {
+    const state = await productionState('discount_percent');
+    const { stdout } = await hook({ hook_event_name: 'PreToolUse', tool_name: 'mcp__flagsmith__update_environment_feature_state', tool_input: { environment_api_key: production.api_key, id__path: state.id, feature_state_value: 12.5 } }, shop());
+    expect(JSON.parse(stdout).hookSpecificOutput.permissionDecision).toBe('deny');
+  });
+});
+
+describe('user', () => {
+  it('says which value one user gets for each flag the code reads, and why', async () => {
+    const { stdout } = await cli('user', 'e2e-shopper-1', shop(), '--env', 'Production');
+    expect(stdout).toContain('What e2e-shopper-1 gets in Production');
+    expect(stdout).toMatch(/discount_percent = on 10/);
+  });
+});
+
+describe('results', () => {
+  it('names the problem when a flag has no experiment', async () => {
+    const { code, stderr } = await cli('results', 'discount_percent', shop(), '--env', 'Production');
+    expect(code).toBe(2);
+    expect(stderr).toContain('No experiment on "discount_percent" in Production.');
+  });
+});
+
+describe('rollout', () => {
+  it('turns a flag on for a share of users through a percentage segment, then rolls it back', async () => {
+    const root = shop();
+    const evaluate = async (n: number) => {
+      let on = 0;
+      for (let i = 0; i < n; i++) {
+        const flags = await client.identityFlags(environments.find((e) => e.name === "Development")!.api_key, `e2e-rollout-${i}`);
+        if (flags.find((f) => f.feature.name === 'free_shipping')?.enabled) on++;
+      }
+      return on;
+    };
+    const step = await cli('rollout', 'free_shipping', '30', root, '--env', 'Development', '--yes');
+    expect(step.stdout).toContain('is on for 30% of users in Development');
+    const on = await evaluate(60);
+    expect(on).toBeGreaterThan(5);
+    expect(on).toBeLessThan(35);
+    const back = await cli('rollout', 'free_shipping', '0', root, '--env', 'Development', '--yes');
+    expect(back.stdout).toContain('is on for 0% of users in Development');
+    expect(await evaluate(20)).toBe(0);
+  });
+});
+
+describe('init', () => {
+  it('starts an app whose flags it creates in Flagsmith, and the audit finds them read in its code', async () => {
+    const dir = path.join(mkdtempSync(path.join(tmpdir(), 'flagsweep-e2e-init-')), 'app');
+    dirs.push(path.dirname(dir));
+    const made = await cli('init', dir, '--create-flags', '--yes');
+    expect(made.code).toBe(0);
+    expect(made.stdout).toMatch(/Created .*new_welcome/);
+    const names = (await client.listFeatures(projectId)).map((f) => f.name);
+    expect(names).toEqual(expect.arrayContaining(['new_welcome', 'signup_cta']));
+    const audit = JSON.parse((await cli('audit', dir, '--format', 'json')).stdout) as AuditResult;
+    expect(audit.flags.map((f) => f.flag)).toEqual(expect.arrayContaining(['new_welcome', 'signup_cta']));
+  });
+});
