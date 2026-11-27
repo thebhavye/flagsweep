@@ -194,8 +194,8 @@ characters of output.
   suite: the Python provider's `get_float_value` never works, and the Node
   provider's `parseFloat("1,000")` returns `1`. See [docs/upstream](docs/upstream).
 - **Completing an experiment with a winning variant left the default on the control** (2.294.0): the winner's weight stayed at 0, and the leftover override can't be edited or deleted. The agent skill sets both before completing.
-- Percentage-split segments need `property: "$.identity.key"`. A blank property
-  returns a 500.
+- Percentage-split segments need `property: "$.identity.key"`. Leaving it out
+  returns a 500; a blank one gets a 400.
 
 ## Development
 
