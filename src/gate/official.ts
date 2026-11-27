@@ -18,20 +18,14 @@ import type { Environment, FeatureState, FeatureStateValue } from '../flagsmith/
 import { plainValue } from '../flagsmith/types.js';
 import { explain } from '../guard/evaluate.js';
 import { fetchFlagState, previewChange, type PreviewTarget } from '../guard/preview.js';
+import { cliFix } from './cli.js';
 import type { FlagReference } from '../scan/types.js';
 
-/** The official server's tools that write a flag's value or enabled state. */
-export const GATED_OPERATIONS = [
-  'update_feature_state',
-  'update_environment_feature_state',
-  'create_segment_override',
-  'update_environment_feature_version_state',
-  'create_environment_feature_version_state',
-] as const;
-export type GatedOperation = (typeof GATED_OPERATIONS)[number];
+import { GATED_OPERATIONS, type GatedOperation } from './operations.js';
+export { GATED_OPERATIONS, type GatedOperation };
 
-/** A Claude Code hook matcher for those tools, under any server name. */
-export const GATE_MATCHER = `mcp__.*__(${GATED_OPERATIONS.join('|')})`;
+/** A Claude Code hook matcher for those tools under any server name, and for shell commands (the Flagsmith CLI). */
+export const GATE_MATCHER = `mcp__.*__(${GATED_OPERATIONS.join('|')})|Bash`;
 
 export interface OfficialCall {
   operation: GatedOperation;
@@ -125,6 +119,8 @@ export interface GateContext {
   projectId: number;
   references: FlagReference[];
   ignoreEnvironments?: string[];
+  /** How to word fixes: as MCP tool arguments, or as Flagsmith CLI flags. */
+  style?: 'mcp' | 'cli';
 }
 
 /** Check one call against the code. */
@@ -174,15 +170,21 @@ export async function gateCall(call: OfficialCall, context: GateContext): Promis
   return {
     decision: 'deny',
     reason: [
-      `Blocked by Flagsweep: Flagsmith would store ${as}, and that breaks the code that reads "${feature.name}".`,
+      call.value === undefined && call.enabled !== undefined
+        ? `Blocked by Flagsweep: turning "${feature.name}" ${call.enabled ? 'on' : 'off'} in ${environment.name} breaks the code that reads it.`
+        : `Blocked by Flagsweep: Flagsmith would store ${as}, and that breaks the code that reads "${feature.name}".`,
       explain(verdict).replace(' changed in ', ' if set in '),
       ...(typeof stored === 'string' && /^-?\d+(\.\d+)?$/.test(stored.trim())
-        ? [typeof call.value?.typed === 'number'
-          ? `Flagsmith keeps only whole 32-bit numbers as numbers; it stores ${call.value.typed} as text.`
-          : `This call sends the number as text, so that is how Flagsmith stores it.`]
+        ? [context.style === 'cli'
+          ? (/^-?\d+$/.test(stored.trim()) ? `--type string makes the CLI store ${stored} as text.` : `${stored} isn't a whole number, so the CLI stores it as text.`)
+          : typeof call.value?.typed === 'number'
+            ? `Flagsmith keeps only whole 32-bit numbers as numbers; it stores ${call.value.typed} as text.`
+            : `This call sends the number as text, so that is how Flagsmith stores it.`]
         : []),
       ...(fixes.length > 0
-        ? [`Values that work: ${fixes.map((v) => JSON.stringify(v)).join(' or ')}. Send it as feature_state_value ${JSON.stringify(fixes[0])} or typed, ${fixes.map((v) => JSON.stringify(typedFor(v))).join(' or ')}.`]
+        ? [context.style === 'cli'
+          ? cliFix(feature.name, fixes)
+          : `Values that work: ${fixes.map((v) => JSON.stringify(v)).join(' or ')}. Send it as feature_state_value ${JSON.stringify(fixes[0])} or typed, ${fixes.map((v) => JSON.stringify(typedFor(v))).join(' or ')}.`]
         : []),
       'Nothing was sent to Flagsmith.',
     ].join('\n'),

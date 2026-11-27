@@ -20,10 +20,11 @@ export function gateCommand(options: GateInstallOptions): string {
     const relative = path.relative(options.dir, root);
     return relative === '' ? '.' : !relative.startsWith('..') && !path.isAbsolute(relative) ? relative.split(path.sep).join('/') : root;
   });
-  const start = options.command.kind === 'npx' ? ['npx', '-y', 'flagsweep'] : ['node', options.command.cli];
+  // The light hook entry (it exits at once for calls that aren't flag changes), not the full CLI.
+  const start = options.command.kind === 'npx' ? ['npx', '-y', '-p', 'flagsweep', 'flagsweep-gate'] : ['node', path.join(path.dirname(options.command.cli), 'gate', 'hook.js')];
   // Claude Code runs hook commands through a POSIX shell, Git Bash on Windows,
   // which would eat backslashes: Windows paths go in with forward slashes.
-  return [...start, 'gate', ...roots].map((part) => quote(part.replace(/\\/g, '/'))).join(' ');
+  return [...start, ...roots].map((part) => quote(part.replace(/\\/g, '/'))).join(' ');
 }
 
 export function installGateHook(options: GateInstallOptions): { file: string; replaced: boolean } {
@@ -37,7 +38,8 @@ export function installGateHook(options: GateInstallOptions): { file: string; re
     }
   }
   const hooks = { ...((settings.hooks as Record<string, HookEntry[]> | undefined) ?? {}) };
-  const isGate = (entry: HookEntry) => entry.hooks?.some((h) => / gate( |$)/.test(h.command) && /flagsweep|cli\.js/.test(h.command)) ?? false;
+  // This install's entry, or an earlier one (which ran `flagsweep gate` through the full CLI).
+  const isGate = (entry: HookEntry) => entry.hooks?.some((h) => /flagsweep-gate|gate\/hook\.js/.test(h.command) || (/ gate( |$)/.test(h.command) && /flagsweep|cli\.js/.test(h.command))) ?? false;
   const existing = hooks.PreToolUse ?? [];
   const replaced = existing.some(isGate);
   hooks.PreToolUse = [...existing.filter((e) => !isGate(e)), { matcher: options.matcher, hooks: [{ type: 'command', command: gateCommand(options) }] }];

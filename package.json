@@ -4,7 +4,8 @@
   "description": "Keep your code and your Flagsmith flags in agreement: catch mismatches in CI and as dashboard changes are saved, and remove flags that are done. Built for self-hosted Flagsmith.",
   "type": "module",
   "bin": {
-    "flagsweep": "dist/cli.js"
+    "flagsweep": "dist/cli.js",
+    "flagsweep-gate": "dist/gate/hook.js"
   },
   "main": "dist/index.js",
   "engines": {

@@ -644,7 +644,7 @@ withConnection(program.command('gate'))
         matcher: GATE_MATCHER,
       });
       console.log(`${pc.green('✓')} ${result.replaced ? 'Updated' : 'Added'} the Flagsweep gate in ${path.relative(process.cwd(), result.file) || result.file}.`);
-      console.log(`Claude Code now checks every flag change made through Flagsmith's MCP server against this code first.`);
+      console.log(`Claude Code now checks every flag change made through Flagsmith's MCP server or the Flagsmith CLI against this code first.`);
       console.log(pc.dim(`It reads FLAGSMITH_API_URL, FLAGSMITH_API_KEY and FLAGSMITH_PROJECT_ID from the environment; the file holds no keys.`));
       return;
     }
@@ -658,6 +658,45 @@ withConnection(program.command('gate'))
     } catch {
       return; // not a hook event: nothing to judge
     }
+    // A shell command: the official Flagsmith CLI changing a flag.
+    if (event.tool_name === 'Bash') {
+      const command = String((event.tool_input as { command?: unknown } | undefined)?.command ?? '');
+      const { parseCliCalls, officialCallFor } = await import('./gate/cli.js');
+      const cliCalls = parseCliCalls(command, process.env);
+      if (cliCalls.length === 0) return; // most shell commands: nothing to do, quickly
+      let output: string | undefined;
+      try {
+        const config = configFrom(roots.length > 0 ? roots : [event.cwd ?? '.'], opts);
+        const client = clientFor(config);
+        const projectId = requireProject(config);
+        const references = scanAll(config.roots, { exclude: config.exclude }).references;
+        const features = await client.listFeatures(projectId);
+        for (const cliCall of cliCalls) {
+          if (cliCall.identifier) continue; // one user's override: nothing the code's other users see
+          const feature = features.find((f) => f.name === cliCall.feature || String(f.id) === cliCall.feature);
+          if (!feature) continue; // the CLI itself reports an unknown flag
+          if (!cliCall.environment) {
+            output = hookOutput({ decision: 'ask', reason: `Flagsweep couldn't tell which environment "${cliCall.text}" changes (no -e and no FLAGSMITH_ENVIRONMENT), so it couldn't check it against the code.` });
+            break;
+          }
+          let segmentId: number | undefined;
+          if (cliCall.segment) {
+            const segments = await client.listSegmentsWithRules(projectId);
+            segmentId = segments.find((s) => String(s.id) === cliCall.segment || s.name === cliCall.segment)?.id;
+          }
+          const decision = await gateCall(officialCallFor(cliCall, feature.id, segmentId), { client, projectId, references, ignoreEnvironments: config.ignoreEnvironments, style: 'cli' });
+          if (decision.decision !== 'pass') {
+            output = hookOutput(decision);
+            break;
+          }
+        }
+      } catch (error) {
+        output = hookOutput({ decision: 'ask', reason: `Flagsweep couldn't check this Flagsmith CLI command against the code (${(error as Error).message}). Check it yourself before approving.` });
+      }
+      if (output) process.stdout.write(output + '\n');
+      return;
+    }
+
     const call = parseOfficialCall(event.tool_name ?? '', event.tool_input);
     if (!call) return;
     let output: string | undefined;

@@ -147,7 +147,7 @@ describe('installing the gate', () => {
     expect(settings.model).toBe('opus');
     expect(settings.hooks.PreToolUse).toEqual([
       { matcher: 'Bash', hooks: [{ type: 'command', command: 'lint' }] },
-      { matcher: GATE_MATCHER, hooks: [{ type: 'command', command: 'npx -y flagsweep gate .' }] },
+      { matcher: GATE_MATCHER, hooks: [{ type: 'command', command: 'npx -y -p flagsweep flagsweep-gate .' }] },
     ]);
   });
 });
