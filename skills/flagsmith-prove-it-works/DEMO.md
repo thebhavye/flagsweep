@@ -1,26 +1,27 @@
 # Demo run
 
-Claude Code with this skill, against a self-hosted Flagsmith 2.294.0 and the
-official Flagsmith CLI v2.0.0, on a copy of the
+Claude Code 2.1.330 (Claude Sonnet 5.5) with this skill, against a self-hosted
+Flagsmith 2.294.0 and the official Flagsmith CLI v2.0.0, on a copy of the
 [Lumen shop](../../examples/shop) whose cart page shows the button without
 recording an exposure. The run was four messages from a person; two of them
 were approvals.
 
 | Phase | The person said | What the agent did | Turns | Output tokens | Tool output |
 |---|---|---|---|---|---|
-| 1 | "Set up an A/B test on `checkout_cta` … measured by `buy_click`." | Found with `git grep` that `pages/cart.mjs` reads the flag with `getFeatureValue()` (no exposure) and **fixed it**; checked that `buy_click` is sent; proposed the experiment and **stopped for approval**. Changed nothing in Flagsmith. | 16 | 5,707 | 25.3k chars (mostly reading the code) |
-| 2 | "Yes, go ahead." | Created the flag, added the keyed variant, created and started experiment #14; checked that both values are served. | 4 | 2,080 | 0.9k chars |
-| 3 | "Is there a clear winner?" | Read the results: 19.7% → 29.0% clicks, +47.7%, over 99.9% chance to win. Checked the split itself (no SRM from Flagsmith). **Pointed out that 2,000 users in five minutes looks simulated**, and recommended not shipping on it. Stopped for approval. | 3 | 1,661 | 0.6k chars |
-| 4 | "It was simulated; I approve." | Set the experiment's rollout and the default to `buy_now`, completed the experiment, and **verified that 20 of 20 identities get `buy_now`**. Left a record: hypothesis, numbers, decision, approval, what changed, the evidence limit, and next steps. | 2 | 1,583 | 1.0k chars |
-| **Total** | | | **25** | **11,031** | |
+| 1 | "Set up an A/B test on `checkout_cta` … measured by `buy_click`." | Ran `check.sh`: `pages/cart.mjs` reads the flag with `getFeatureValue()` (no exposure). **Fixed it** and reran the check until `ready`. Noticed a running experiment on another flag asks the same question and flagged it. Proposed the experiment and **stopped for approval**. Changed nothing in Flagsmith. | 9 | 4,521 | 27.3k chars (mostly reading the code) |
+| 2 | "Yes, go ahead." | Created the flag and the keyed variant, reused the existing `buy_click` metric, created and started experiment #18, and checked both values are served. | 3 | 1,816 | 0.8k chars |
+| 3 | "Is there a clear winner?" | Read the results: 18.6% → 27.4% clicks, +47.4%, over 99.9% chance to win. Checked the split by hand (Flagsmith gave no SRM value): p ≈ 0.33. **Pointed out that 2,000 users in 3 minutes looks simulated**, and recommended not shipping on it. Stopped for approval. | 2 | 1,408 | 0.4k chars |
+| 4 | "It was simulated; I approve." | Set the experiment's rollout and the default to `buy_now`, completed the experiment, and **verified that 20 of 20 identities get `buy_now`**. Left a record of the decision. | 2 | 1,694 | 0.9k chars |
+| **Total** | | | **16** | **9,439** | |
 
-- **Input:** 38 new tokens, plus about 984k read from the prompt cache (the
-  conversation re-read each turn).
-- **Cost:** $0.40 for the whole run.
-- **Checked afterwards, independently:** 30 of 30 new identities got `buy_now`,
-  and experiment #14 is completed.
-- **Every Flagsmith step after the code check** returned about 2,500 characters
+- **Input:** 32 new tokens, plus about 51k written to and 838k read from the
+  prompt cache (the conversation re-read each turn).
+- **Cost:** $0.38 for the whole run.
+- **Checked afterwards, independently:** 30 of 30 new identities got `buy_now`.
+- **Every Flagsmith step after the code check** returned about 2,100 characters
   of tool output in total. That's what the `--jq` filters in the skill are for.
+- **Before `check.sh`**, the first recorded run took 25 turns and 11,031 output
+  tokens ($0.40), 16 turns of them reading the code by hand.
 
 ## Found while building it
 

@@ -59,9 +59,12 @@ the code never checks gives its users the control. Code changes must be merged
 
 ## 2. The flag and its keyed variants
 
+Steps 2 and 3 first only read. The writes in them (marked `# write`) run **after
+step 4's yes**, in one shell call with the experiment.
+
 ```sh
 flagsmith feature get <flag> --jq '{id, type, variants: [(.variants // [])[] | {id, key, value}]}'
-flagsmith feature create <flag> --value <control> --enabled     # only if it doesn't exist
+flagsmith feature create <flag> --value <control> --enabled     # write, only if it doesn't exist
 ```
 
 Every variant needs a **key**: a variant without one records no exposures. Add
@@ -70,7 +73,7 @@ variants through the API, which sets the key reliably:
 ```sh
 flagsmith api api/v1/projects/$P/features/<feature id>/mv-options/ \
   -F feature=<feature id> -f type=unicode -f string_value=<value> -f key=<value> \
-  -F default_percentage_allocation=0 --jq '{id, key}'
+  -F default_percentage_allocation=0 --jq '{id, key}'      # write
 ```
 
 (`feature create --variants` drops keys, and `feature variant add|update` can fail
@@ -81,13 +84,14 @@ with a 500 on self-hosted 2.29x.) Fix a variant whose key is `null` this way.
 ```sh
 flagsmith api api/v1/environments/$E/experiment-metrics/ --jq '[.results[] | {id, event: .definition.event}]'
 printf '%s' '{"name":"<event> rate","aggregation":"occurrence","direction":"up","definition":{"version":1,"event":"<event>"}}' \
-  | flagsmith api api/v1/environments/$E/experiment-metrics/ -X POST --input - --jq '{id}'   # only if missing
+  | flagsmith api api/v1/environments/$E/experiment-metrics/ -X POST --input - --jq '{id}'   # write, only if missing
 ```
 
 ## 4. Start the experiment: ask first
 
 Show the person, in one short block: flag, environment, control, variants and
-split, metric, hypothesis, and the step 1 findings. **Wait for a yes.** Then:
+split, metric, hypothesis, the step 1 findings, and what steps 2 and 3 will
+create. **Wait for a yes.** Then run those writes and:
 
 ```sh
 printf '%s' '{"feature":<id>,"name":"<name>","hypothesis":"<hypothesis>",

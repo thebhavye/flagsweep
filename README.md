@@ -184,13 +184,14 @@ bundled `check.sh` (one `git grep` pass over the code):
 4. Ships the winner.
 5. Verifies that every user gets it.
 
-It stops for a person before the experiment starts and before the winner ships.
+It stops for a person before the experiment starts and before the winner ships;
+nothing is written to Flagsmith before the first yes.
 
 A recorded run ([DEMO.md](skills/flagsmith-prove-it-works/DEMO.md)): the agent
 found and fixed the cart page's missing exposure, ran the experiment, flagged
 that the traffic looked simulated, and after approval shipped `buy_now` and
-confirmed 20 of 20 users got it. That took 25 turns and 11k output tokens, for
-$0.40. Every Flagsmith step after the code check returned about 2,500
+confirmed 20 of 20 users got it. That took 16 turns and 9.4k output tokens, for
+$0.38. Every Flagsmith step after the code check returned about 2,100
 characters of output.
 
 ## Found in Flagsmith along the way
