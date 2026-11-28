@@ -61,12 +61,12 @@ async function adminToken(): Promise<string> {
     const { email, password } = readEnv(file);
     const login = await post('/auth/login/', { email, password });
     if (login.ok) return (login.body as { key: string }).key;
-    throw new Error(`Could not log in to the e2e Flagsmith (${login.status}). Remove the volume with: docker compose -p ${COMPOSE_PROJECT} down -v`);
+    // Saved from an instance whose volume has since been removed: make a new admin.
   }
   const email = 'e2e@flagsweep.test';
   const password = `Fs-${randomBytes(12).toString('base64url')}`;
   const signup = await post('/auth/users/', { email, password, re_password: password, first_name: 'E2E', last_name: 'Admin' });
-  if (!signup.ok) throw new Error(`Could not create the e2e admin (${signup.status}). If an old volume exists: docker compose -p ${COMPOSE_PROJECT} down -v`);
+  if (!signup.ok) throw new Error(`Could not log in to or create the e2e admin (${signup.status}). Start clean with: docker compose -p ${COMPOSE_PROJECT} down -v`);
   writeFileSync(file, `email=${email}\npassword=${password}\n`, { mode: 0o600 });
   return (signup.body as { key: string }).key;
 }

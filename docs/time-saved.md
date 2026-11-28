@@ -12,7 +12,7 @@ who's doing it.
 | How is the experiment doing? Can I trust it? | Open the experiment in the dashboard, refresh results, check SRM, then search the code for reads that skip `getExperimentFlag()`. | `flagsweep results <flag> --env Production` | 5.7 s |
 | Why does this customer see X? | Find the identity, check identity overrides, each segment's rules against their traits, the experiment's split, then which code reads which flag. | `flagsweep user <id> --env Production` | 10.0 s |
 | Ship an experiment's winner so every user gets it | Patch the rollout, set the default weights, complete the experiment, then evaluate users to check. Skipping a step leaves users on the loser (see the README's "Found in Flagsmith"). | `flagsweep ship <flag> --env Production` (asks first) | 30 of 30 users checked |
-| Run a whole experiment with an agent | Check the code records exposures and the event, create keyed variants, the metric and the experiment, read the results, ship in the right order, verify. | The `flagsmith-prove-it-works` skill: four messages from a person, two of them approvals | 25 turns, 11k output tokens, $0.40 |
+| Run a whole experiment with an agent | Check the code records exposures and the event, create keyed variants, the metric and the experiment, read the results, ship in the right order, verify. | The `flagsmith-prove-it-works` skill: four messages from a person, two of them approvals | 16 turns, 9.4k output tokens, $0.38 |
 
 What the commands catch that a hand check usually misses, all seen on the demo:
 

@@ -21,6 +21,7 @@ import { startGuard } from './guard/server.js';
 import { runDoctor, type CheckStatus } from './doctor.js';
 import { renderMarkdown } from './report/markdown.js';
 import { renderAudit, renderScan } from './report/terminal.js';
+import { wrapConsole } from './report/wrap.js';
 import { groupByFlag, scan, scanAll } from './scan/index.js';
 import type { ScanResult } from './scan/types.js';
 
@@ -329,7 +330,7 @@ withConnection(program.command('check'))
     if (!environment) throw new Error(`No environment "${opts.env}". Environments: ${state.environments.map((e) => e.name).join(', ')}.`);
     const value = dashboardValue(typed);
     const verdict = previewChange(references, state, { environment, enabled: !opts.off, value });
-    console.log(pc.dim(`The dashboard stores ${JSON.stringify(typed)} as ${typeof value === 'string' ? 'text' : `the ${typeof value}`} ${JSON.stringify(value)}.`));
+    console.log(pc.dim(typeof value === 'string' ? `The dashboard stores ${JSON.stringify(typed)} as text${/^-?\d*\.?\d+$/.test(typed.trim()) ? ', not a number' : ''}.` : `The dashboard stores ${JSON.stringify(typed)} as the ${typeof value} ${JSON.stringify(value)}.`));
     if (verdict.unread) {
       console.log(pc.dim(`"${flag}" isn't read in this repository: nothing here to break.`));
       return;
@@ -890,6 +891,10 @@ function parseProbability(value: string): number {
   if (!(n > 0 && n < 1)) throw new InvalidArgumentError('expected a number between 0 and 1');
   return n;
 }
+
+// Text for a person in a terminal wraps to the window; JSON, Markdown and the dashboard stay as they are.
+const argv = process.argv.slice(2);
+if (!['dash', 'mcp', 'mcp-config'].includes(argv[0] ?? '') && !argv.some((a) => a === '--json' || a === 'json' || a === 'markdown')) wrapConsole();
 
 program.parseAsync().catch((error: unknown) => {
   console.error(pc.red(error instanceof Error ? error.message : String(error)));

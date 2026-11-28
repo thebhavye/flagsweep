@@ -32,8 +32,8 @@ saves `12.5`, the guard catches it from Flagsmith's webhook in seconds, names
 both broken reads and rolls it back. An AI assistant asking for the same change
 is refused.
 
-The first run takes 10–20 minutes: Docker pulls Flagsmith (about 1 GB), and
-4,000 simulated shoppers go through the A/B test. Re-runs skip what's done.
+The first run takes 10–20 minutes, almost all of it Docker pulling Flagsmith
+(about 1 GB) and Flagsmith setting up its database. Re-runs skip what's done.
 At the end it prints the dashboard address (<http://localhost:8000>), the file
 with the login, and commands to try. Port 8000 taken?
 `FLAGSMITH_PORT=8040 npm run demo`.
@@ -203,7 +203,8 @@ found and fixed the cart page's missing exposure, ran the experiment, flagged
 that the traffic looked simulated, and after approval shipped `buy_now` and
 confirmed 20 of 20 users got it. That took 16 turns and 9.4k output tokens, for
 $0.38. Every Flagsmith step after the code check returned about 2,100
-characters of output.
+characters of output. Until it's used, the skill costs about 100 tokens of
+context (its description); when it is, SKILL.md adds about 1.9k.
 
 ## Found in Flagsmith along the way
 
@@ -220,7 +221,7 @@ characters of output.
 ## Development
 
 ```sh
-npm test              # 302 unit tests
+npm test              # 304 unit tests
 npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```

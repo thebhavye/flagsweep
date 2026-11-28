@@ -24,6 +24,6 @@ Needs the `flagsmith` CLI on the path, logged in (`flagsmith login`) or with
 `<event>` and ship the winner."*
 
 [DEMO.md](flagsmith-prove-it-works/DEMO.md) has a recorded run against a
-self-hosted Flagsmith: 25 turns, 11k output tokens, $0.40. It also lists what
+self-hosted Flagsmith: 16 turns, 9.4k output tokens, $0.38. It also lists what
 it found along the way, including three ways an experiment can end with users
 still split.
