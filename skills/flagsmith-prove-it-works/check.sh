@@ -49,6 +49,8 @@ for hit in $(git grep -n -E 'new Flagsmith\s*\(|(^|[^.A-Za-z])Flagsmith\s*\(\s*(
   file=${hit%%:*}; line=${hit#*:}
   block=$(sed -n "${line},$((line + 15))p" "$file" | sed '/^[[:space:]]*})\{0,1\};\{0,1\}[[:space:]]*$/q')
   if ! printf '%s' "$block" | grep -qE 'enableEvents\s*:\s*true|enable_events\s*=\s*True'; then
+    # Events off only matters where this client's code records exposures or conversions.
+    git grep -qE '(getExperimentFlag|trackEvent|trackExposureEvent|get_experiment_flag|track_event|track_exposure_event)\(' -- "$(dirname "$file")" $skip 2>/dev/null || continue
     echo "  FIX  $file:$line  events off: getExperimentFlag()/trackEvent() throw; add enableEvents: true (Python: enable_events=True)"; setup=$((setup + 1))
   elif printf '%s' "$block" | grep -qE 'api_?[Uu]rl' && ! printf '%s' "$block" | grep -qE 'flagsmith\.com|eventsApiUrl|events_api_url|event_processor_config'; then
     echo "  FIX  $file:$line  self-hosted? events go to Flagsmith Cloud: set eventProcessorConfig.eventsApiUrl (Python: EventProcessorConfig(events_api_url=...)) to <host>/api/"; setup=$((setup + 1))

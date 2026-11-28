@@ -132,7 +132,7 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
 
   lines.push('## Can the numbers be trusted?', '');
   const srm = report.srm ?? ownSrm(report);
-  const own = report.srm === null && srm !== null ? " (Flagsweep's own check; Flagsmith hasn't computed one yet)" : '';
+  const own = report.srm === null && srm !== null ? "; Flagsweep's own check, as Flagsmith hasn't computed one yet" : '';
   lines.push(srm === null
     ? `- Sample ratio: too few users to check yet${usersSoFar(report)}; it's checked once each variant expects about ${MIN_EXPECTED}.`
     : srm < 0.001
