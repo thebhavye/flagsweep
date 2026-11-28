@@ -329,7 +329,7 @@ export function classify(scan: ScanResult, snapshot: Snapshot, options: Classify
         lastChanged,
         idleDays,
         resolved: uniformity.resolved,
-        reasons: [`Same for every user, but changed ${idleDays} day(s) ago; stale after ${staleDays}.`],
+        reasons: [`Same for every user, but changed ${days(idleDays)} ago; stale after ${days(staleDays)}.`],
       });
     }
     return report(feature.name, 'stale', references, {
@@ -339,7 +339,7 @@ export function classify(scan: ScanResult, snapshot: Snapshot, options: Classify
       resolved: uniformity.resolved,
       reasons: [
         `Every user in ${environments.map((e) => e.name).join(', ')} gets ${describe(uniformity.resolved!)}, with no segment or identity overrides.`,
-        idleDays === undefined ? 'No change history found.' : `Unchanged for ${idleDays} day(s); the project's stale limit is ${staleDays}.`,
+        idleDays === undefined ? 'No change history found.' : `Unchanged for ${days(idleDays)}${staleDays > 0 ? ` (stale after ${days(staleDays)})` : ''}.`,
       ],
       blockers: unionBlockers(references),
     });
@@ -544,4 +544,8 @@ function levenshtein(a: string, b: string): number {
     }
   }
   return row[b.length]!;
+}
+
+function days(n: number): string {
+  return n === 1 ? '1 day' : `${n} days`;
 }

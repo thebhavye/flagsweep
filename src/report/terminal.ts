@@ -84,11 +84,12 @@ export function renderAudit(audit: AuditResult, options: TerminalOptions = {}): 
   for (const warning of audit.warnings) lines.push(pc.yellow(`  ⚠ ${warning}`));
 
   const c = audit.counts;
+  // The same count as the "Broken" heading: missing, archived and mismatched flags together.
+  const broken = audit.flags.filter(HEADINGS[0]![1]).length;
   lines.push('');
   lines.push(
     [
-      c.missing + c.archived > 0 ? pc.red(`${c.missing + c.archived} broken`) : null,
-      audit.mismatched > 0 ? pc.red(`${audit.mismatched} mismatched`) : null,
+      broken > 0 ? pc.red(`${broken} broken`) : null,
       setup.length > 0 ? pc.red(`${setup.length} setup`) : null,
       c.stale > 0 ? pc.yellow(`${c.stale} stale`) : null,
       c.concluded > 0 ? pc.magenta(`${c.concluded} concluded`) : null,

@@ -131,11 +131,13 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
   lines.push('');
 
   lines.push('## Can the numbers be trusted?', '');
-  lines.push(report.srm === null
-    ? '- Sample ratio: not computed yet.'
-    : report.srm < 0.001
-      ? `- ✗ Sample ratio mismatch (p = ${report.srm.toExponential(2)}): users didn't land in the split configured. Find out why before reading the results; a read that records no exposure is the usual cause.`
-      : `- ✓ Sample ratio: users split as configured (p = ${report.srm.toFixed(3)}).`);
+  const srm = report.srm ?? ownSrm(report);
+  const own = report.srm === null && srm !== null ? " (Flagsweep's own check; Flagsmith hasn't computed one yet)" : '';
+  lines.push(srm === null
+    ? `- Sample ratio: too few users to check yet${usersSoFar(report)}; it's checked once each variant expects about ${MIN_EXPECTED}.`
+    : srm < 0.001
+      ? `- ✗ Sample ratio mismatch (p = ${srm.toExponential(2)}${own}): users didn't land in the split configured. Find out why before reading the results; a read that records no exposure is the usual cause.`
+      : `- ✓ Sample ratio: users split as configured (p = ${srm.toFixed(3)}${own}).`);
   lines.push(report.unexposed.length === 0
     ? '- ✓ Every read in the code that shows a variant records an exposure.'
     : `- ✗ ${report.unexposed.join(', ')} show the variant without recording an exposure: users who see it there aren't counted.`);
@@ -150,6 +152,7 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
     for (const r of m.rows) {
       lines.push(`| \`${r.variant}\` | ${r.users} | ${r.conversions} | ${pct(r.rate)} | ${r.variant === CONTROL ? 'baseline' : signed(r.lift)} | ${r.ciLow === null ? '–' : `${signed(r.ciLow)} to ${signed(r.ciHigh)}`} | ${r.variant === CONTROL ? '–' : pct(r.chanceToWin)} |`);
     }
+    if (m.rows.some((r) => r.variant !== CONTROL && r.lift === null)) lines.push('', 'Lift and the interval stay blank until Flagsmith has enough users in each variant to estimate them.');
     lines.push('');
   }
   if (report.asOf) lines.push(`Results as of ${day(report.asOf)}.${report.refreshNote ? ` ${report.refreshNote}` : ''}`, '');
@@ -166,8 +169,59 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
       : 'Fix the problems above first: the users they leave out could change the result.');
   } else {
     lines.push(`**Not decided yet**: ${verdict.reason}.`, '', `A variant needs a ${pct(threshold, 0)} chance to beat control (or control needs every variant at ${pct(1 - threshold, 0)} or below). Keep it running, or stop it without a winner.`);
+    const needed = usersNeeded(report);
+    if (needed) lines.push('', needed);
   }
   return lines.join('\n') + '\n';
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Expected users per variant before a sample-ratio check means anything. */
+const MIN_EXPECTED = 20;
+
+const usersSoFar = (report: ExperimentReport) => {
+  const rows = report.metrics[0]?.rows ?? [];
+  return rows.length ? ` (${rows.map((r) => `${r.users} in \`${r.variant}\``).join(', ')})` : '';
+};
+
+/** Chi-square sample-ratio p-value from the configured split and the users counted, or null with too few users. */
+export function ownSrm(report: Pick<ExperimentReport, 'split' | 'metrics'>): number | null {
+  const rows = report.metrics[0]?.rows ?? [];
+  const total = rows.reduce((s, r) => s + r.users, 0);
+  const cells = report.split.map((s) => ({ expected: (total * s.percent) / 100, seen: rows.find((r) => r.variant === s.variant)?.users ?? 0 }))
+    .filter((c) => c.expected > 0);
+  if (cells.length < 2 || cells.some((c) => c.expected < MIN_EXPECTED)) return null;
+  const x = cells.reduce((s, c) => s + (c.seen - c.expected) ** 2 / c.expected, 0);
+  const k = cells.length - 1;
+  if (k === 1) return erfc(Math.sqrt(x / 2));
+  // Wilson-Hilferty: chi-square with k degrees of freedom to a normal.
+  const z = (Math.cbrt(x / k) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k));
+  return 0.5 * erfc(z / Math.SQRT2);
+}
+
+/** How many users each variant needs to tell control from the best variant at the rates so far (95% confidence, 80% power). */
+export function usersNeeded(report: Pick<ExperimentReport, 'metrics'>): string | null {
+  const rows = report.metrics[0]?.rows ?? [];
+  const control = rows.find((r) => r.variant === CONTROL);
+  const best = rows.filter((r) => r.variant !== CONTROL && r.rate !== null).sort((a, b) => (b.rate ?? 0) - (a.rate ?? 0))[0];
+  if (!control || !best) return null;
+  const have = Math.min(control.users, best.users);
+  const p1 = control.rate, p2 = best.rate;
+  if (have < 30 || p1 === null || p2 === null || p1 <= 0 || p1 >= 1 || p2 <= 0 || p2 >= 1 || p1 === p2) {
+    const total = rows.reduce((s, r) => s + r.users, 0);
+    return `With ${total} user${total === 1 ? '' : 's'} so far, there's too little to estimate how many it needs: look again once each variant has a few dozen.`;
+  }
+  const n = Math.ceil(((1.96 + 0.8416) ** 2 * (p1 * (1 - p1) + p2 * (1 - p2))) / (p2 - p1) ** 2);
+  return n <= have
+    ? null
+    : `At the rates so far (${pct(p1)} vs ${pct(p2)}), it needs about ${n.toLocaleString('en-US')} users per variant to tell them apart; the smaller has ${have.toLocaleString('en-US')}.`;
+}
+
+/** Complementary error function (Numerical Recipes erfcc, error below 1.2e-7). */
+function erfc(x: number): number {
+  const z = Math.abs(x);
+  const t = 1 / (1 + 0.5 * z);
+  const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return x >= 0 ? r : 2 - r;
+}

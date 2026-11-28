@@ -27,7 +27,7 @@ describe('stale detection', () => {
     b.state(f, 1, { updated_at: daysAgo(90) }).state(f, 2, { updated_at: daysAgo(10) });
     const report = flagOf(classify(scanOf([ref('new_checkout')]), b.build()), 'new_checkout');
     expect(report.status).toBe('live');
-    expect(report.reasons[0]).toMatch(/changed 10 day\(s\) ago; stale after 30/);
+    expect(report.reasons[0]).toMatch(/changed 10 days ago; stale after 30 days/);
   });
 
   it("uses the project's stale_flags_limit_days", () => {

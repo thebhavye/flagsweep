@@ -18,6 +18,29 @@ Flagsweep reads the code (JS/TS, Vue, Svelte, Python; Flagsmith SDKs and
 OpenFeature), reads Flagsmith, and tells you where they disagree, before the
 change is saved, when it is saved, and in CI.
 
+| Track | Where | See it |
+|---|---|---|
+| Experimentation | [An A/B test that picked the wrong winner](#an-ab-test-that-picked-the-wrong-winner) | `flagsweep results <flag> --env Production` |
+| AI agents and flags | [AI assistants](#ai-assistants) | Claude Code tries to set 12.5; the gate blocks it (below) |
+| Self-hosted Flagsmith | [Try it](#try-it) | `npm run demo`: Flagsmith in Docker, the guard on its webhooks |
+| Agent skill on the Flagsmith CLI | [Agent skill](#agent-skill-prove-it-works) | A whole experiment in 16 turns, 9.4k output tokens |
+
+An AI assistant asks the Flagsmith CLI to set 12.5. Before it runs, the gate
+answers:
+
+```text
+Blocked by Flagsweep: Flagsmith would store the text "12.5", and that breaks
+the code that reads "discount_percent".
+  ✗ pricing/pricing.py:14  get_integer_value() asks for an integer, but
+    Flagsmith serves the string "12.5". In Production, every call returns the
+    default 0 instead, without an error.
+  ✗ src/discount-banner.tsx:5  For "12.5" in Production, pricing/pricing.py:14
+    gets 0 but src/discount-banner.tsx:5 gets 12.5.
+12.5 isn't a whole number, so the CLI stores it as text.
+Values that work: 12 or 13. For example: flagsmith flag update discount_percent --value 12
+Nothing was sent to Flagsmith.
+```
+
 ## Try it
 
 Needs Docker and Node 20+.
@@ -221,7 +244,7 @@ context (its description); when it is, SKILL.md adds about 1.9k.
 ## Development
 
 ```sh
-npm test              # 304 unit tests
+npm test              # 306 unit tests
 npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```

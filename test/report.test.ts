@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildReport, renderReport } from '../src/experiment/report.js';
+import { buildReport, ownSrm, renderReport, usersNeeded } from '../src/experiment/report.js';
 import type { FlagsmithClient } from '../src/flagsmith/client.js';
 import { scan } from '../src/scan/index.js';
 
@@ -87,5 +87,26 @@ describe('the experiment report', () => {
 
   it('names the problem when there is no experiment', async () => {
     expect(await buildReport({ flag: 'cta', environment: 'Production' }, { client: flagsmith(WINNING, { listExperiments: async () => [] }), projectId: 1, scan: code({}) })).toEqual({ error: 'No experiment on "cta" in Production.' });
+  });
+});
+
+describe('when the numbers are thin', () => {
+  const split = [{ variant: 'control', value: undefined, percent: 50 }, { variant: 'buy_now', value: 'Buy now', percent: 50 }];
+  const row = (variant: string, users: number, conversions: number) =>
+    ({ variant, users, conversions, rate: users ? conversions / users : null, lift: null, ciLow: null, ciHigh: null, chanceToWin: null });
+  const metrics = (a: [number, number], b: [number, number]) => [{ id: 1, name: 'purchase', rows: [row('control', ...a), row('buy_now', ...b)] }];
+
+  it('checks the sample ratio itself when Flagsmith has not, once there are enough users', () => {
+    expect(ownSrm({ split, metrics: metrics([3, 0], [5, 3]) })).toBeNull();
+    expect(ownSrm({ split, metrics: metrics([500, 50], [500, 60]) })).toBeCloseTo(1, 5);
+    // 600 vs 400 on a 50/50 split: chi-square 40, p far below 0.001.
+    expect(ownSrm({ split, metrics: metrics([600, 60], [400, 50]) })!).toBeLessThan(1e-6);
+  });
+
+  it('estimates the users each variant needs, or says it is too early to', () => {
+    expect(usersNeeded({ metrics: metrics([3, 0], [5, 3]) })).toMatch(/^With 8 users so far, there's too little/);
+    // 10% vs 13.5%: about 1,400 per variant at 95% confidence and 80% power.
+    expect(usersNeeded({ metrics: metrics([200, 20], [200, 27]) })).toMatch(/about 1,[34]\d\d users per variant/);
+    expect(usersNeeded({ metrics: metrics([5000, 500], [5000, 675]) })).toBeNull();
   });
 });
