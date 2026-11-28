@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { setupFindings } from '../analyze/setup.js';
 import { JS_METHODS, PYTHON_METHODS, type SdkMethod } from './catalog.js';
 import { JS_EXTENSIONS, PY_EXTENSIONS, listSourceFiles } from './files.js';
 import { scanJavaScript } from './js-scanner.js';
@@ -31,6 +33,12 @@ export function scan(root: string, options: ScanOptions = {}): ScanResult {
     dynamic: [...js.dynamic, ...py.dynamic].sort(byPosition),
     wrappers: [...js.wrappers, ...py.wrappers],
     exposureHook: js.exposureHook ?? false,
+    setup: setupFindings(files.flatMap((f) => {
+      try {
+        const text = readFileSync(path.join(absoluteRoot, f), 'utf8');
+        return /flagsmith|getExperimentFlag|get_experiment_flag/i.test(text) ? [{ file: f, text }] : [];
+      } catch { return []; }
+    })),
     errors: [...js.errors, ...py.errors].sort((a, b) => a.file.localeCompare(b.file)),
   };
 }
@@ -45,7 +53,7 @@ export function scan(root: string, options: ScanOptions = {}): ScanResult {
 export function scanAll(roots: string[], options: ScanOptions = {}): ScanResult {
   if (roots.length <= 1) return scan(roots[0] ?? '.', options);
   const labels = uniqueLabels(roots);
-  const merged: ScanResult = { root: path.resolve(roots[0]!), files: 0, references: [], dynamic: [], wrappers: [], errors: [], exposureHook: false };
+  const merged: ScanResult = { root: path.resolve(roots[0]!), files: 0, references: [], dynamic: [], wrappers: [], errors: [], exposureHook: false, setup: [] };
   roots.forEach((root, i) => {
     const label = labels[i]!;
     const prefix = (file: string) => `${label}/${file}`;
@@ -56,6 +64,7 @@ export function scanAll(roots: string[], options: ScanOptions = {}): ScanResult 
     merged.wrappers.push(...result.wrappers.map((w) => ({ ...w, file: prefix(w.file) })));
     merged.errors.push(...result.errors.map((e) => ({ ...e, file: prefix(e.file) })));
     merged.exposureHook ||= result.exposureHook ?? false;
+    merged.setup!.push(...(result.setup ?? []).map((x) => ({ ...x, file: prefix(x.file) })));
   });
   return merged;
 }

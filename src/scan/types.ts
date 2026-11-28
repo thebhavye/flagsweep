@@ -97,6 +97,8 @@ export interface ScanResult {
   wrappers: Wrapper[];
   /** The browser OpenFeature provider's FlagsmithExposureHook is installed, so web OpenFeature reads record exposures. */
   exposureHook?: boolean;
+  /** SDK setup that stops experiments measuring: events off, events sent to Cloud, identities made up per call. */
+  setup?: import('../analyze/setup.js').SetupFinding[];
   /** Files that failed to parse, with the reason. Never silently dropped. */
   errors: { file: string; message: string }[];
 }

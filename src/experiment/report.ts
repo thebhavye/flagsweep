@@ -24,6 +24,8 @@ export interface ExperimentReport {
   asOf: string | null;
   refreshNote?: string;
   unexposed: string[];
+  /** SDK setup that stops events reaching Flagsmith, as `file:line message`. */
+  setup: string[];
   verdict: ExperimentVerdict;
 }
 
@@ -104,6 +106,7 @@ export async function buildReport(
   return {
     flag: request.flag, environment, experiment, split, rolloutPercent: rollout?.rollout_percentage ?? null, metrics,
     srm: payload?.srm_p_value ?? null, asOf: results?.as_of ?? null, refreshNote, unexposed,
+    setup: (scan.setup ?? []).map((s) => `${s.file}:${s.line} ${s.message}`),
     verdict: decideWinner(payload, { threshold: request.threshold }),
   };
 }
@@ -136,6 +139,7 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
   lines.push(report.unexposed.length === 0
     ? '- ✓ Every read in the code that shows a variant records an exposure.'
     : `- ✗ ${report.unexposed.join(', ')} show the variant without recording an exposure: users who see it there aren't counted.`);
+  for (const s of report.setup ?? []) lines.push(`- ✗ ${s}`);
   lines.push('');
 
   lines.push('## Results', '');
@@ -151,7 +155,7 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
   if (report.asOf) lines.push(`Results as of ${day(report.asOf)}.${report.refreshNote ? ` ${report.refreshNote}` : ''}`, '');
 
   lines.push('## Decision', '');
-  const trusted = report.unexposed.length === 0;
+  const trusted = report.unexposed.length === 0 && (report.setup ?? []).length === 0;
   if (verdict.kind === 'untrustworthy') lines.push(`**No decision.** ${capital(verdict.reason)}.`);
   else if (verdict.kind === 'winner') {
     lines.push(verdict.variant === CONTROL
@@ -159,7 +163,7 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
       : `**\`${verdict.variant}\` wins**: a ${pct(verdict.chanceToWin)} chance to beat control${verdict.lift !== null ? `, ${signed(verdict.lift)} on ${report.metrics.find((m) => m.id === verdict.metricId)?.name ?? 'the metric'}` : ''}.`);
     lines.push('', trusted
       ? `Next: \`flagsweep ship ${report.flag} --env "${report.environment.name}"\` gives everyone the winner and checks real evaluations. It asks first.`
-      : 'Fix the reads above first: the users they leave out could change the result.');
+      : 'Fix the problems above first: the users they leave out could change the result.');
   } else {
     lines.push(`**Not decided yet**: ${verdict.reason}.`, '', `A variant needs a ${pct(threshold, 0)} chance to beat control (or control needs every variant at ${pct(1 - threshold, 0)} or below). Keep it running, or stop it without a winner.`);
   }

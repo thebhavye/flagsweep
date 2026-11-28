@@ -108,6 +108,11 @@ tells you what to set.
 - **Flags the code reads that don't exist** (`serch_v2`): always off.
 - **Experiment reads that record no exposure.** Those users are left out of the
   results. See below.
+- **SDK setup that stops an experiment measuring.** A Node or Python client
+  without `enableEvents` (experiment calls then throw); a self-hosted setup with
+  no events URL, so every exposure and conversion goes to Flagsmith Cloud and
+  the experiment counts nobody; an identity made up on each request
+  (`randomUUID()`), so returning visitors switch variants.
 - **Experiments still serving their variant after being completed.** This is a
   Flagsmith bug; see below.
 - **Finished flags:** the same value for everyone and unchanged, or an experiment
@@ -215,7 +220,7 @@ characters of output.
 ## Development
 
 ```sh
-npm test              # 296 unit tests
+npm test              # 302 unit tests
 npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker
 npm run build
 ```

@@ -39,4 +39,33 @@ echo "event $event:"
 ev=$(git grep -n -E "[A-Za-z_.]*([Tt]rack|[Ee]vent)[A-Za-z_]*\(\s*['\"]$event['\"]" -- $skip 2>/dev/null | cut -d: -f1,2)
 if [ -n "$ev" ]; then printf '%s\n' "$ev" | head -5 | sed 's/^/  OK   /'; else echo "  FIX  never tracked: add trackEvent('$event') where the conversion happens"; fix=$((fix + 1)); fi
 rm -f /tmp/fsw-reads.$$
+
+echo "SDK setup:"
+# Server SDKs (Node, Python) send events only with enableEvents / enable_events,
+# and to Flagsmith Cloud unless an events URL is set: on self-hosted, the
+# experiment would then count nobody.
+setup=0
+for hit in $(git grep -n -E 'new Flagsmith\s*\(|(^|[^.A-Za-z])Flagsmith\s*\(\s*(environment_key|api_url|\*\*|$)' -- $skip 2>/dev/null | cut -d: -f1,2); do
+  file=${hit%%:*}; line=${hit#*:}
+  block=$(sed -n "${line},$((line + 15))p" "$file" | sed '/^[[:space:]]*})\{0,1\};\{0,1\}[[:space:]]*$/q')
+  if ! printf '%s' "$block" | grep -qE 'enableEvents\s*:\s*true|enable_events\s*=\s*True'; then
+    echo "  FIX  $file:$line  events off: getExperimentFlag()/trackEvent() throw; add enableEvents: true (Python: enable_events=True)"; setup=$((setup + 1))
+  elif printf '%s' "$block" | grep -qE 'api_?[Uu]rl' && ! printf '%s' "$block" | grep -qE 'flagsmith\.com|eventsApiUrl|events_api_url|event_processor_config'; then
+    echo "  FIX  $file:$line  self-hosted? events go to Flagsmith Cloud: set eventProcessorConfig.eventsApiUrl (Python: EventProcessorConfig(events_api_url=...)) to <host>/api/"; setup=$((setup + 1))
+  fi
+done
+# An identity made up per call re-buckets returning visitors.
+rand='Math\.random\(|randomUUID\(|uuidv4\(|uuid4\(|nanoid\('
+for hit in $(git grep -n -E "(getExperimentFlag|get_experiment_flag|flagsmith\.identify)\(" -- $skip 2>/dev/null | cut -d: -f1,2); do
+  file=${hit%%:*}; line=${hit#*:}
+  text=$(sed -n "${line}p" "$file")
+  id=$(printf '%s' "$text" | sed -nE 's/.*(getExperimentFlag|get_experiment_flag)\([^,]*,[[:space:]]*([A-Za-z_$][A-Za-z0-9_$.]*)[[:space:]]*[,)].*/\2/p')
+  src=$text
+  [ -n "$id" ] && src=$(sed -n "1,${line}p" "$file" | grep -E "\b${id}\s*=[^=]" | tail -1)
+  if printf '%s' "$src" | grep -qE "$rand" && ! printf '%s' "$src" | grep -qE '\?\?|\|\||\bor\b|cookie|[Ss]torage|session'; then
+    echo "  FIX  $file:$line  identity made up per call: returning visitors land in a new bucket; use a stored id"; setup=$((setup + 1))
+  fi
+done
+[ $setup -eq 0 ] && echo "  OK"
+fix=$((fix + setup))
 if [ $fix -eq 0 ]; then echo "verdict: ready"; else echo "verdict: $fix to fix before starting"; exit 1; fi

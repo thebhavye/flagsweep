@@ -40,7 +40,9 @@ conversion event:
 sh .claude/skills/flagsmith-prove-it-works/check.sh <flag> <event>   # path to this skill's folder
 ```
 
-Fix each `FIX` line, open a `?` line only if it shows the variant to a user, and
+It also checks the SDK setup: events turned on, events sent to a self-hosted
+instance rather than Flagsmith Cloud, and a stored (not random) identity. Fix
+each `FIX` line, open a `?` line only if it shows the variant to a user, and
 rerun until it says `verdict: ready`. What counts (full table: [reference.md](reference.md)):
 
 - **Records one:** `getExperimentFlag()` (Node, browser), `useExperiment()`

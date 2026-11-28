@@ -866,7 +866,7 @@ function requireProject(config: ResolvedConfig): number {
 function failed(audit: AuditResult, level: Severity): boolean {
   const order: Severity[] = ['error', 'action', 'info', 'ok'];
   const limit = order.indexOf(level);
-  return audit.flags.some((f) => order.indexOf(f.severity) <= limit);
+  return (audit.setup ?? []).length > 0 || audit.flags.some((f) => order.indexOf(f.severity) <= limit);
 }
 
 function parseValue(raw: string): FeatureStateValue {

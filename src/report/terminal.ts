@@ -36,6 +36,16 @@ export function renderAudit(audit: AuditResult, options: TerminalOptions = {}): 
   lines.push(pc.dim(`Environments checked: ${audit.environments.join(', ') || 'none'} · stale after ${audit.staleDays} days`));
   lines.push('');
 
+  const setup = audit.setup ?? [];
+  if (setup.length > 0) {
+    lines.push(pc.bold(`Experiments can't measure: SDK setup (${setup.length})`));
+    for (const s of setup) {
+      lines.push(pc.red(`  ✗ ${s.file}:${s.line}  ${s.message}`));
+      lines.push(pc.dim(`    ${s.hint}`));
+    }
+    lines.push('');
+  }
+
   for (const [heading, predicate] of HEADINGS) {
     const group = audit.flags.filter(predicate);
     if (group.length === 0) continue;
@@ -79,6 +89,7 @@ export function renderAudit(audit: AuditResult, options: TerminalOptions = {}): 
     [
       c.missing + c.archived > 0 ? pc.red(`${c.missing + c.archived} broken`) : null,
       audit.mismatched > 0 ? pc.red(`${audit.mismatched} mismatched`) : null,
+      setup.length > 0 ? pc.red(`${setup.length} setup`) : null,
       c.stale > 0 ? pc.yellow(`${c.stale} stale`) : null,
       c.concluded > 0 ? pc.magenta(`${c.concluded} concluded`) : null,
       c.unused > 0 ? pc.yellow(`${c.unused} unused`) : null,

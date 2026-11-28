@@ -100,6 +100,8 @@ export interface AuditResult {
   flags: FlagReport[];
   dynamic: DynamicReference[];
   scanErrors: ScanResult['errors'];
+  /** SDK setup that stops experiments measuring. */
+  setup: NonNullable<ScanResult['setup']>;
   warnings: string[];
   counts: Record<FlagStatus, number>;
   /** Flags with at least one mismatch between code and Flagsmith. */
@@ -193,6 +195,7 @@ export function classify(scan: ScanResult, snapshot: Snapshot, options: Classify
     flags,
     dynamic: scan.dynamic,
     scanErrors: scan.errors,
+    setup: scan.setup ?? [],
     warnings,
     counts,
     mismatched: flags.filter((f) => f.mismatches.length > 0).length,

@@ -45,6 +45,14 @@ export function renderMarkdown(audit: AuditResult, options: MarkdownOptions = {}
   ].filter(Boolean).join(' · ');
   lines.push(`Project **${escape(audit.project.name)}** · ${headline}`, '');
 
+  const setup = audit.setup ?? [];
+  if (setup.length > 0) {
+    lines.push("### ❌ Experiments can't measure: SDK setup", '');
+    lines.push('| Where | Problem | Fix |', '|---|---|---|');
+    for (const s of setup) lines.push(`| \`${s.file}:${s.line}\` | ${escape(s.message)} | ${escape(s.hint)} |`);
+    lines.push('');
+  }
+
   if (broken.length > 0) {
     lines.push('### ❌ The code and Flagsmith disagree', '', 'This code silently does something nobody configured in Flagsmith.', '');
     lines.push('| Flag | Problem | Where |', '|---|---|---|');

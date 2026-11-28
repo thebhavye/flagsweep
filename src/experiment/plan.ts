@@ -136,6 +136,8 @@ export async function planExperiment(
     }
   }
 
+  for (const s of scan.setup ?? []) problems.push(`${s.file}:${s.line} ${s.message} ${s.hint}`);
+
   const sent = findEventCalls(context.roots, request.metrics.map((m) => m.event), context.exclude);
   const existingMetrics = await client.listExperimentMetrics(environment.api_key);
   const metrics: MetricEvidence[] = request.metrics.map((m) => {

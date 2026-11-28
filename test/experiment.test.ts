@@ -13,10 +13,10 @@ import { createFlagsweepServer } from '../src/mcp/server.js';
 const dirs: string[] = [];
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-const PRODUCT = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k' });\n\nexport async function product(shopper: string) {\n  const flag = await flagsmith.getExperimentFlag('buy_button', shopper);\n  return flag.value === 'buy_now' ? 'Buy now' : 'Checkout';\n}\n";
-const CART_UNEXPOSED = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k' });\n\nexport async function cart(shopper: string) {\n  const flags = await flagsmith.getIdentityFlags(shopper);\n  return flags.getFeatureValue('buy_button') === 'buy_now' ? 'Buy now' : 'Checkout';\n}\n";
-const CART_EXPOSED = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k' });\n\nexport async function cart(shopper: string) {\n  const flag = await flagsmith.getExperimentFlag('buy_button', shopper);\n  return flag.value === 'buy_now' ? 'Buy now' : 'Checkout';\n}\n";
-const ORDER = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k' });\n\nexport function order(shopper: string) {\n  flagsmith.trackEvent('purchase', { identifier: shopper });\n}\n";
+const PRODUCT = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k', enableEvents: true });\n\nexport async function product(shopper: string) {\n  const flag = await flagsmith.getExperimentFlag('buy_button', shopper);\n  return flag.value === 'buy_now' ? 'Buy now' : 'Checkout';\n}\n";
+const CART_UNEXPOSED = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k', enableEvents: true });\n\nexport async function cart(shopper: string) {\n  const flags = await flagsmith.getIdentityFlags(shopper);\n  return flags.getFeatureValue('buy_button') === 'buy_now' ? 'Buy now' : 'Checkout';\n}\n";
+const CART_EXPOSED = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k', enableEvents: true });\n\nexport async function cart(shopper: string) {\n  const flag = await flagsmith.getExperimentFlag('buy_button', shopper);\n  return flag.value === 'buy_now' ? 'Buy now' : 'Checkout';\n}\n";
+const ORDER = "import { Flagsmith } from '@flagsmith/nodejs';\nconst flagsmith = new Flagsmith({ environmentKey: 'k', enableEvents: true });\n\nexport function order(shopper: string) {\n  flagsmith.trackEvent('purchase', { identifier: shopper });\n}\n";
 
 function codebase(files: Record<string, string>): string {
   const root = mkdtempSync(path.join(tmpdir(), 'flagsweep-experiment-'));
