@@ -62,10 +62,10 @@ async function shopper(i) {
   }
 }
 
-const CONCURRENCY = 25;
+const CONCURRENCY = 50;
 for (let start = 0; start < users; start += CONCURRENCY) {
   await Promise.all(Array.from({ length: Math.min(CONCURRENCY, users - start) }, (_, k) => shopper(start + k)));
-  if ((start / CONCURRENCY) % 20 === 0) process.stderr.write(`\r  ${Math.min(start + CONCURRENCY, users)}/${users} shoppers`);
+  if ((start / CONCURRENCY) % 10 === 0) process.stderr.write(`\r  ${Math.min(start + CONCURRENCY, users)}/${users} shoppers`);
 }
 process.stderr.write('\n');
 

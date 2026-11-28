@@ -32,6 +32,12 @@ saves `12.5`, the guard catches it from Flagsmith's webhook in seconds, names
 both broken reads and rolls it back. An AI assistant asking for the same change
 is refused.
 
+The first run takes 10–20 minutes: Docker pulls Flagsmith (about 1 GB), and
+4,000 simulated shoppers go through the A/B test. Re-runs skip what's done.
+At the end it prints the dashboard address (<http://localhost:8000>), the file
+with the login, and commands to try. Port 8000 taken?
+`FLAGSMITH_PORT=8040 npm run demo`.
+
 ## What's in it
 
 | | |
