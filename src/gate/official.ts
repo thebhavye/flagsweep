@@ -25,7 +25,7 @@ import { GATED_OPERATIONS, type GatedOperation } from './operations.js';
 export { GATED_OPERATIONS, type GatedOperation };
 
 /** A Claude Code hook matcher for those tools under any server name, and for shell commands (the Flagsmith CLI). */
-export const GATE_MATCHER = `mcp__.*__(${GATED_OPERATIONS.join('|')})|Bash`;
+export const GATE_MATCHER = `mcp__.*__(${GATED_OPERATIONS.join('|')})|Bash|PowerShell`;
 
 export interface OfficialCall {
   operation: GatedOperation;

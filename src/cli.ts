@@ -683,7 +683,7 @@ withConnection(program.command('gate'))
       return; // not a hook event: nothing to judge
     }
     // A shell command: the official Flagsmith CLI changing a flag.
-    if (event.tool_name === 'Bash') {
+    if (event.tool_name === 'Bash' || event.tool_name === 'PowerShell') {
       const command = String((event.tool_input as { command?: unknown } | undefined)?.command ?? '');
       const { parseCliCalls, officialCallFor } = await import('./gate/cli.js');
       const cliCalls = parseCliCalls(command, process.env);

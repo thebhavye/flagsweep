@@ -19,7 +19,7 @@ try {
 }
 
 const tool = event.tool_name ?? '';
-const relevant = tool === 'Bash'
+const relevant = tool === 'Bash' || tool === 'PowerShell'
   ? /flagsmith/i.test(String(event.tool_input?.command ?? '')) && /\bflag\b/.test(String(event.tool_input?.command ?? ''))
   : GATED_OPERATIONS.some((op) => tool === op || tool.endsWith(`__${op}`));
 if (!relevant) process.exit(0);
