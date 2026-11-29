@@ -124,33 +124,16 @@ tells you what to set.
 
 ## What it catches
 
-- **Type mismatches.** A typed read of a value Flagsmith stores differently:
-  decimals, numbers sent as text, booleans as strings. Each SDK and OpenFeature
-  provider handles these differently, and the differences were measured against
-  the real providers ([sdk-matrix.json](test/fixtures/flagsmith/sdk-matrix.json)).
-- **Comparisons that can't match.** `tier == "Express"` when Flagsmith serves
-  `"express"`.
-- **Flags the code reads that don't exist** (`serch_v2`): always off.
-- **Experiment reads that record no exposure.** Those users are left out of the
-  results. See below.
-- **SDK setup that stops an experiment measuring.** A Node or Python client
-  without `enableEvents` (experiment calls then throw); a self-hosted setup with
-  no events URL, so every exposure and conversion goes to Flagsmith Cloud and
-  the experiment counts nobody; an identity made up on each request
-  (`randomUUID()`), so returning visitors switch variants.
-- **Experiments still serving their variant after being completed.** This is a
-  Flagsmith bug; see below.
-- **Finished flags:** the same value for everyone and unchanged, or an experiment
-  with a clear winner.
+- **Type mismatches:** decimals, numbers sent as text, booleans as strings,
+  measured against each real SDK and OpenFeature provider.
+- **Comparisons that can't match** (`"Express"` vs `"express"`) and **flags that
+  don't exist** (`serch_v2`).
+- **Experiments that can't measure:** reads that record no exposure, events
+  turned off or sent to the wrong host, a random identity per request.
+- **Finished flags**, ready to remove from the code.
 
-## On real code
-
-Run on Flagsmith's own frontend (`github.com/Flagsmith/flagsmith`), Flagsweep
-found **114 flag reads of 48 flags** in 7.5 s. Only 22 are direct SDK calls; the
-rest go through the app's own helpers, and it found all four of them
-automatically. One command wrote the diff that removes a flag: four reads across
-two files. Details and how to reproduce:
-[docs/REAL-WORLD.md](docs/REAL-WORLD.md).
+On Flagsmith's own frontend it found 114 flag reads of 48 flags in 7.5 s
+([docs/REAL-WORLD.md](docs/REAL-WORLD.md)).
 
 ## An A/B test that picked the wrong winner
 
@@ -190,22 +173,14 @@ handled, and every metric event must be sent.
 npx flagsweep mcp-config . --write    # writes .mcp.json; no keys in it
 ```
 
-The assistant can audit, explain a flag, a user or an experiment's results, check a value, plan a value
-change, plan a cleanup, plan an experiment, or plan a rollout step. Each `apply_*`
-tool asks you first, through the client's approval prompt, which the model can't
-answer for you. Plans are re-checked against Flagsmith and the code before they
-run. `--read-only` leaves the apply tools out.
+The assistant can audit, check a value, explain results, and plan changes,
+cleanups, experiments and rollouts. Every `apply_*` tool asks you first, through
+the client's approval prompt, which the model can't answer for you.
 
-Flagsmith's own MCP server will store whatever it's sent. `flagsweep gate
---install` adds a Claude Code hook that checks its flag-changing calls against
-the code and blocks the ones that would break it. Tested live: an assistant sent
-`12.5` despite a warning in the flag's description; the hook stopped it and
-suggested 12 or 13.
-
-The same hook reads shell commands, so an agent using the Flagsmith CLI gets the
-same check: `flagsmith flag update discount_percent --value 12.5` is blocked with
-"12.5 isn't a whole number, so the CLI stores it as text" and the command that
-works (`--value 12`). Other shell commands hit a light entry that exits without loading the checker.
+`flagsweep gate --install` adds a Claude Code hook in front of Flagsmith's own
+MCP server and CLI (in Bash or PowerShell). A flag change that would break the
+code is blocked before it reaches Flagsmith, with the reason and a value that
+works.
 
 ## Agent skill: prove it works
 
@@ -233,15 +208,11 @@ context (its description); when it is, SKILL.md adds about 1.9k.
 
 ## Found in Flagsmith along the way
 
-- **Completing an experiment can leave its variant live** (2.294.0). After
-  "complete with control", the experiment's segment override stays, and 187 of
-  400 identities still got the variant. `flagsweep audit` reports it.
-- **Two OpenFeature provider bugs**, with patches that pass each project's test
-  suite: the Python provider's `get_float_value` never works, and the Node
-  provider's `parseFloat("1,000")` returns `1`. See [docs/upstream](docs/upstream).
-- **Completing an experiment with a winning variant left the default on the control** (2.294.0): the winner's weight stayed at 0, and the leftover override can't be edited or deleted. The agent skill sets both before completing.
-- Percentage-split segments need `property: "$.identity.key"`. Leaving it out
-  returns a 500; a blank one gets a 400.
+- **Completing an experiment can leave its variant live** (2.294.0): 187 of 400
+  identities still got it. `flagsweep audit` reports it.
+- **Two OpenFeature provider bugs**, with patches: Python's `get_float_value`
+  never works, and Node's `parseFloat("1,000")` returns `1`
+  ([docs/upstream](docs/upstream)).
 
 ## Development
 
