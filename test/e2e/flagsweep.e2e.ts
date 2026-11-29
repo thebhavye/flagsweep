@@ -197,7 +197,9 @@ describe('guard', () => {
       while (!guard.events.some((e) => e.action === 'fixed') && Date.now() < deadline) await new Promise((r) => setTimeout(r, 500));
       await guard.idle();
 
-      const actions = guard.events.map((e) => e.action).reverse();
+      // Flagsmith's task processor can deliver a webhook for an earlier, safe change
+      // once the guard has registered: that one is "ok", and not what this test is about.
+      const actions = guard.events.map((e) => e.action).reverse().filter((a) => a !== 'ok');
       expect(actions).toEqual(['reverted', 'fixed']);
       const caught = guard.events.find((e) => e.action === 'reverted')!;
       expect(caught.verdict!.introduced.map((m) => `${m.kind} ${m.file}`)).toEqual(['type pricing/pricing.py', 'disagreement src/discount-banner.tsx']);
