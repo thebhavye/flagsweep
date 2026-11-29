@@ -142,6 +142,8 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
     ? '- ✓ Every read in the code that shows a variant records an exposure.'
     : `- ✗ ${report.unexposed.join(', ')} show the variant without recording an exposure: users who see it there aren't counted.`);
   for (const s of report.setup ?? []) lines.push(`- ✗ ${s}`);
+  const wiring = wiringProblems(report);
+  for (const w of wiring) lines.push(`- ✗ ${w}`);
   lines.push('');
 
   lines.push('## Results', '');
@@ -158,17 +160,20 @@ export function renderReport(report: ExperimentReport, threshold = 0.95): string
   if (report.asOf) lines.push(`Results as of ${day(report.asOf)}.${report.refreshNote ? ` ${report.refreshNote}` : ''}`, '');
 
   lines.push('## Decision', '');
-  const trusted = report.unexposed.length === 0 && (report.setup ?? []).length === 0;
+  const trusted = report.unexposed.length === 0 && (report.setup ?? []).length === 0 && wiring.length === 0;
+  const zero = crossesZero(report);
   if (verdict.kind === 'untrustworthy') lines.push(`**No decision.** ${capital(verdict.reason)}.`);
   else if (verdict.kind === 'winner') {
     lines.push(verdict.variant === CONTROL
       ? `**Keep the control.** Every variant has at most a ${pct(1 - threshold, 0)} chance to beat it.`
       : `**\`${verdict.variant}\` wins**: a ${pct(verdict.chanceToWin)} chance to beat control${verdict.lift !== null ? `, ${signed(verdict.lift)} on ${report.metrics.find((m) => m.id === verdict.metricId)?.name ?? 'the metric'}` : ''}.`);
+    if (zero) lines.push('', zero);
     lines.push('', trusted
       ? `Next: \`flagsweep ship ${report.flag} --env "${report.environment.name}"\` gives everyone the winner and checks real evaluations. It asks first.`
       : 'Fix the problems above first: the users they leave out could change the result.');
   } else {
     lines.push(`**Not decided yet**: ${verdict.reason}.`, '', `A variant needs a ${pct(threshold, 0)} chance to beat control (or control needs every variant at ${pct(1 - threshold, 0)} or below). Keep it running, or stop it without a winner.`);
+    if (zero) lines.push('', zero);
     const needed = usersNeeded(report);
     if (needed) lines.push('', needed);
   }
@@ -224,4 +229,33 @@ function erfc(x: number): number {
   const t = 1 / (1 + 0.5 * z);
   const r = t * Math.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
   return x >= 0 ? r : 2 - r;
+}
+
+/** The wiring mistakes that leave a healthy-looking dashboard over numbers that mean nothing. */
+export function wiringProblems(report: Pick<ExperimentReport, 'split' | 'metrics'>): string[] {
+  const out: string[] = [];
+  const rows = report.metrics[0]?.rows ?? [];
+  const total = rows.reduce((s, r) => s + r.users, 0);
+  if (total >= MIN_EXPECTED) {
+    for (const s of report.split.filter((v) => v.percent > 0)) {
+      const users = rows.find((r) => r.variant === s.variant)?.users ?? 0;
+      if (users === 0) out.push(`No users in \`${s.variant}\` (${s.percent}% of the split) out of ${total}: the assignment isn't reaching the code that shows it. Read the flag where you render it.`);
+    }
+  }
+  for (const m of report.metrics) {
+    const users = m.rows.reduce((s, r) => s + r.users, 0);
+    if (users >= 100 && m.rows.every((r) => r.conversions === 0)) {
+      out.push(`${users} users counted but no "${m.name}" conversions: its event isn't firing. Track it with the same identifier as the flag, when the thing happens, not on page load.`);
+    }
+  }
+  return out;
+}
+
+/** When the interval on the best variant's lift still spans zero: the data fits it being worse as well as better. */
+export function crossesZero(report: Pick<ExperimentReport, 'metrics'>): string | null {
+  const rows = report.metrics[0]?.rows ?? [];
+  const best = rows.filter((r) => r.variant !== CONTROL && r.ciLow !== null && r.ciHigh !== null)
+    .sort((a, b) => (b.chanceToWin ?? 0) - (a.chanceToWin ?? 0))[0];
+  if (!best || !(best.ciLow! < 0 && best.ciHigh! > 0)) return null;
+  return `The interval on \`${best.variant}\`'s lift runs from ${signed(best.ciLow)} to ${signed(best.ciHigh)}, across zero: the data still fits it being worse as well as better. That isn't a win yet.`;
 }

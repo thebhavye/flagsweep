@@ -246,7 +246,7 @@ context (its description); when it is, SKILL.md adds about 1.9k.
 ## Development
 
 ```sh
-npm test              # 306 unit tests
+npm test              # 308 unit tests
 npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker (both run in CI on every push)
 npm run build
 ```

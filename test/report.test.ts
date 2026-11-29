@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildReport, ownSrm, renderReport, usersNeeded } from '../src/experiment/report.js';
+import { buildReport, crossesZero, ownSrm, renderReport, usersNeeded, wiringProblems } from '../src/experiment/report.js';
 import type { FlagsmithClient } from '../src/flagsmith/client.js';
 import { scan } from '../src/scan/index.js';
 
@@ -108,5 +108,26 @@ describe('when the numbers are thin', () => {
     // 10% vs 13.5%: about 1,400 per variant at 95% confidence and 80% power.
     expect(usersNeeded({ metrics: metrics([200, 20], [200, 27]) })).toMatch(/about 1,[34]\d\d users per variant/);
     expect(usersNeeded({ metrics: metrics([5000, 500], [5000, 675]) })).toBeNull();
+  });
+});
+
+describe('the wiring mistakes from "How to Win Toggle Wars"', () => {
+  const split = [{ variant: 'control', value: undefined, percent: 50 }, { variant: 'buy_now', value: 'Buy now', percent: 50 }];
+  const row = (variant: string, users: number, conversions: number, ci: [number, number] | null = null) =>
+    ({ variant, users, conversions, rate: users ? conversions / users : null, lift: null, ciLow: ci?.[0] ?? null, ciHigh: ci?.[1] ?? null, chanceToWin: ci ? 0.84 : null });
+
+  it('catches exposures on one side only, and conversions that never fire', () => {
+    const one = wiringProblems({ split, metrics: [{ id: 1, name: 'signup', rows: [row('control', 300, 30), row('buy_now', 0, 0)] }] });
+    expect(one).toHaveLength(1);
+    expect(one[0]).toMatch(/^No users in `buy_now`/);
+    const flat = wiringProblems({ split, metrics: [{ id: 1, name: 'signup', rows: [row('control', 150, 0), row('buy_now', 150, 0)] }] });
+    expect(flat[0]).toMatch(/300 users counted but no "signup" conversions/);
+    expect(wiringProblems({ split, metrics: [{ id: 1, name: 'signup', rows: [row('control', 150, 15), row('buy_now', 150, 20)] }] })).toEqual([]);
+  });
+
+  it('says an interval across zero is not a win', () => {
+    const metrics = (ci: [number, number]) => [{ id: 1, name: 'signup', rows: [row('control', 400, 40), row('buy_now', 400, 46, ci)] }];
+    expect(crossesZero({ metrics: metrics([-0.141, 0.44]) })).toMatch(/from -14\.1% to \+44\.0%, across zero.*isn't a win yet/);
+    expect(crossesZero({ metrics: metrics([0.043, 0.494]) })).toBeNull();
   });
 });

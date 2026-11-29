@@ -113,11 +113,15 @@ Only one experiment per flag can be open: if one is, report it and stop.
 X=api/v1/environments/$E/experiments/<x>
 flagsmith api $X/results/refresh/ -X POST -i | head -1          # at most every 5 minutes
 flagsmith api $X/results/ --jq '.results.payload | {srm: .srm_p_value, metrics: [.metrics[] |
-  {metric: .metric_id, n: (.variants | map_values(.n)), lift: .inference[].lift, win: .inference[].chance_to_win}]}'
+  {metric: .metric_id, n: (.variants | map_values(.n)), sum: (.variants | map_values(.sum)),
+   lift: .inference[].lift, ci: [.inference[] | .ci_low, .ci_high], win: .inference[].chance_to_win}]}'
 ```
 
 - **`srm` below 0.001:** users aren't split as configured, often because a read
   records no exposure. Don't decide; go back to step 1.
+- **A variant with `n` 0, or every `sum` 0 after 100+ users:** the flag isn't
+  read where it renders, or the event isn't firing. Go back to step 1.
+- **`ci` spans zero:** not a win yet, whatever `win` says. Say so.
 - **A winner:** chance to win 0.95 or more (`win`). At 0.05 or less, control wins.
   In between, keep it running or stop without a winner. Say which, with the
   numbers.
