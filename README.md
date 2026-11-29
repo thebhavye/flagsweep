@@ -1,5 +1,7 @@
 # Flagsweep
 
+[![CI](https://github.com/thebhavye/flagsweep/actions/workflows/ci.yml/badge.svg)](https://github.com/thebhavye/flagsweep/actions/workflows/ci.yml)
+
 Keeps your code and your Flagsmith flags in agreement.
 
 Flagsmith knows what each flag serves. Your code knows what it expects. Nothing
@@ -245,7 +247,7 @@ context (its description); when it is, SKILL.md adds about 1.9k.
 
 ```sh
 npm test              # 306 unit tests
-npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker
+npm run test:e2e      # 18 end-to-end tests against a Flagsmith in Docker (both run in CI on every push)
 npm run build
 ```
 
